@@ -19,7 +19,8 @@ class PointStore(context: Context) {
                 SavedPoint(
                     o.getString("ssid"), o.getString("sec"),
                     SecurityLevel.valueOf(o.getString("lvl")), o.getBoolean("hot"),
-                    o.getDouble("lat"), o.getDouble("lon"), o.getInt("dbm"), o.getLong("t")
+                    o.getDouble("lat"), o.getDouble("lon"), o.getInt("dbm"), o.getLong("t"),
+                    o.optInt("f", 2437), o.optBoolean("bt", false), o.optString("addr", "")
                 )
             }
         }
@@ -32,7 +33,8 @@ class PointStore(context: Context) {
                 a.put(JSONObject()
                     .put("ssid", it.ssid).put("sec", it.security).put("lvl", it.level.name)
                     .put("hot", it.hotspot).put("lat", it.lat).put("lon", it.lon)
-                    .put("dbm", it.signalDbm).put("t", it.time))
+                    .put("dbm", it.signalDbm).put("t", it.time)
+                    .put("f", it.freq).put("bt", it.isBt).put("addr", it.address))
             }
             file.writeText(a.toString())
         }
