@@ -38,7 +38,7 @@ import com.example.wifimanager.model.*
 import kotlinx.coroutines.delay
 
 private fun requiredPermissions(): Array<String> {
-    val l = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION)
+    val l = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
     if (Build.VERSION.SDK_INT >= 33) l += Manifest.permission.NEARBY_WIFI_DEVICES
     if (Build.VERSION.SDK_INT >= 31) {
         l += Manifest.permission.BLUETOOTH_SCAN
@@ -64,6 +64,8 @@ fun WifiManagerApp(vm: ScanViewModel = viewModel()) {
     }
     var selectedWifi by remember { mutableStateOf<WifiNet?>(null) }
     var selectedBt by remember { mutableStateOf<BtDevice?>(null) }
+    var selectedPoint by remember { mutableStateOf<SavedPoint?>(null) }
+    var showClear by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { if (granted) vm.refresh() else launcher.launch(requiredPermissions()) }
     LaunchedEffect(granted) { while (granted) { delay(30_000); vm.refresh() } }   // auto-obnova
@@ -109,6 +111,9 @@ fun WifiManagerApp(vm: ScanViewModel = viewModel()) {
                     RadarMap(wifiList, btList, vm.filter, { selectedWifi = it }, { selectedBt = it })
                 }
                 item { RadarLegend() }
+            } else if (vm.view == ViewMode.MAP) {
+                item { NetworkMap(vm.visiblePoints(), vm.location) { selectedPoint = it } }
+                item { MapFooter(vm.points.size, vm.location != null) { showClear = true } }
             } else {
                 cats.forEach { cat ->
                     val isBt = cat == Category.BLUETOOTH
@@ -133,6 +138,8 @@ fun WifiManagerApp(vm: ScanViewModel = viewModel()) {
     }
 
     selectedWifi?.let { n -> WifiDialog(n, vm.isConnected(n), { selectedWifi = null }) { openSettings(ctx, Settings.ACTION_WIFI_SETTINGS) } }
+    selectedPoint?.let { p -> PointDialog(p) { selectedPoint = null } }
+    if (showClear) ClearDialog({ vm.clearPoints() }) { showClear = false }
     selectedBt?.let { d -> BtDialog(d, { selectedBt = null }) { openSettings(ctx, Settings.ACTION_BLUETOOTH_SETTINGS) } }
 }
 

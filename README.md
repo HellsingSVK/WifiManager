@@ -23,6 +23,12 @@ Prepínač **Zoznam / Radar** zobrazí okolité siete a Bluetooth zariadenia na 
 Stred je tvoj telefón, kruhy označujú 3 / 10 / 30 / 60 m. Body majú farby podľa kategórie, klepnutím sa otvorí detail.
 Vzdialenosť je odhad zo sily signálu (RSSI); smer Android nezistí, preto je uhol bodu len stabilne rozmiestnený.
 
+## 🗺 Verzia 1.3 – skutočná mapa sietí
+Záložka **Mapa** používa OpenStreetMap (knižnica osmdroid, bez API kľúča) v tmavom štýle.
+Pri každom skene sa k sieťam ukladá GPS poloha, kde bol signál najsilnejší – takto sa mapa dopĺňa, keď chodíš okolím.
+Klepnutím na bod uvidíš detail a môžeš spustiť navigáciu. Históriu možno vymazať; ukladá sa iba lokálne (`points.json`).
+Mapové dlaždice vyžadujú internet.
+
 Funkcie: sila signálu (% / dBm), pásmo (2.4 / 5 / 6 GHz), typ zabezpečenia, filtrovanie podľa kategórie,
 klepnutím na položku sa otvoria systémové nastavenia WiFi / Bluetooth na pripojenie.
 

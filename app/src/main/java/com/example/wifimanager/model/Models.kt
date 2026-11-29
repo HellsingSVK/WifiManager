@@ -11,7 +11,7 @@ enum class Category(val title: String, val chip: String, val icon: String, val d
 
 enum class SecurityLevel { OPEN, WEAK, SECURE }
 
-enum class ViewMode(val label: String) { LIST("📋 Zoznam"), RADAR("📡 Radar") }
+enum class ViewMode(val label: String) { LIST("📋 Zoznam"), RADAR("📡 Radar"), MAP("🗺 Mapa") }
 
 enum class Sort(val label: String) { SIGNAL("Signál"), NAME("Názov A–Z") }
 
@@ -58,4 +58,25 @@ data class BtDevice(
     val type: String
 ) {
     val signalPercent: Int? get() = rssi?.let { ((it + 100) * 2).coerceIn(0, 100) }
+}
+
+/** Miesto, kde bol zachytený najsilnejší signál siete (približná poloha prístupového bodu). */
+data class SavedPoint(
+    val ssid: String,
+    val security: String,
+    val level: SecurityLevel,
+    val hotspot: Boolean,
+    val lat: Double,
+    val lon: Double,
+    val signalDbm: Int,
+    val time: Long
+) {
+    val key: String get() = "$ssid|$security"
+    val category: Category
+        get() = when {
+            hotspot -> Category.HOTSPOT
+            level == SecurityLevel.SECURE -> Category.SECURE_WIFI
+            level == SecurityLevel.WEAK -> Category.WEAK_WIFI
+            else -> Category.OPEN_WIFI
+        }
 }
