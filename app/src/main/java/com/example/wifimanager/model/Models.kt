@@ -11,7 +11,7 @@ enum class Category(val title: String, val chip: String, val icon: String, val d
 
 enum class SecurityLevel { OPEN, WEAK, SECURE }
 
-enum class ViewMode(val label: String) { LIST("📋 Zoznam"), RADAR("📡 Radar"), MAP("🗺 Mapa") }
+enum class ViewMode(val label: String) { LIST("📋 Zoznam"), RADAR("📡 Radar"), MAP("🗺 Mapa"), LAN("🖧 LAN") }
 
 enum class Sort(val label: String) { SIGNAL("Signál"), NAME("Názov A–Z") }
 
@@ -83,4 +83,48 @@ data class SavedPoint(
             level == SecurityLevel.WEAK -> Category.WEAK_WIFI
             else -> Category.OPEN_WIFI
         }
+}
+
+enum class TwinRisk { NONE, HAS_OPEN_TWIN, SUSPECT, HIGH }
+
+/** Zariadenie nájdené pri skene lokálnej siete. */
+data class LanDevice(
+    val ip: String,
+    val mac: String? = null,
+    val vendor: String? = null,
+    val hostname: String? = null,
+    val services: List<String> = emptyList(),
+    val ports: List<Int> = emptyList(),
+    val info: String? = null,
+    val isGateway: Boolean = false,
+    val isSelf: Boolean = false
+) {
+    /** (ikona, popis typu) – odhad podľa portov, služieb a výrobcu. */
+    val kind: Pair<String, String>
+        get() {
+            val s = services.joinToString(" ").lowercase()
+            val v = (vendor ?: "").lowercase()
+            return when {
+                isSelf -> "📱" to "Tento telefón"
+                isGateway -> "📡" to "Router / brána"
+                9100 in ports || 631 in ports || "ipp" in s || "printer" in s -> "🖨" to "Tlačiareň"
+                8009 in ports || "googlecast" in s -> "📺" to "Chromecast / TV"
+                "airplay" in s || "raop" in s || 7000 in ports -> "📺" to "AirPlay zariadenie"
+                554 in ports || "camera" in v || "hikvision" in v || "dahua" in v || "axis" in v -> "📷" to "Kamera"
+                62078 in ports || "apple" in v -> "🍎" to "Zariadenie Apple"
+                445 in ports || 139 in ports || "smb" in s -> "💻" to "Počítač / NAS"
+                "espressif" in v || "iot" in v -> "💡" to "IoT zariadenie"
+                22 in ports -> "🖥" to "Server (SSH)"
+                80 in ports || 443 in ports || 8080 in ports -> "🌐" to "Zariadenie s webovým rozhraním"
+                else -> "🔌" to "Zariadenie"
+            }
+        }
+    val displayName: String get() = hostname ?: info?.take(32) ?: vendor ?: kind.second
+}
+
+fun portLabel(p: Int): String = when (p) {
+    21 -> "FTP"; 22 -> "SSH"; 23 -> "Telnet"; 53 -> "DNS"; 80 -> "HTTP"; 139 -> "NetBIOS"
+    443 -> "HTTPS"; 445 -> "SMB"; 548 -> "AFP"; 554 -> "RTSP"; 631 -> "IPP"; 3389 -> "RDP"
+    5000 -> "UPnP/NAS"; 7000 -> "AirPlay"; 8009 -> "Cast"; 8080 -> "HTTP-alt"; 8443 -> "HTTPS-alt"
+    9100 -> "Tlač"; 62078 -> "iOS sync"; else -> "$p"
 }

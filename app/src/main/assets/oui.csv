@@ -1,0 +1,372 @@
+00000C,Cisco
+0000F0,Samsung
+0002B3,Intel
+000393,Apple
+0003FF,Microsoft
+00040E,AVM (FRITZ!Box)
+00055D,D-Link
+0007AB,Samsung
+00095B,Netgear
+0009BF,Nintendo
+000A27,Apple
+000A95,Apple
+000C42,MikroTik
+000C6E,ASUS
+000D3A,Microsoft
+000D88,D-Link
+000D93,Apple
+000E58,Sonos
+000FB5,Netgear
+001124,Apple
+00112F,ASUS
+001195,D-Link
+001247,Samsung
+00125A,Microsoft
+001320,Intel
+001346,D-Link
+001349,Zyxel
+001451,Apple
+00146C,Netgear
+001500,Intel
+001560,HP
+00156D,Ubiquiti
+001599,Samsung
+0015E9,D-Link
+0015F2,ASUS
+001656,Nintendo
+0016CB,Apple
+001731,ASUS
+001788,Philips Hue
+00179A,D-Link
+0017A4,HP
+0017D5,Samsung
+0017F2,Apple
+0017FA,Microsoft
+001871,HP
+0019E3,Apple
+0019FD,Nintendo
+001A4B,HP
+001A4F,AVM (FRITZ!Box)
+001A80,Sony
+001A92,ASUS
+001AE9,Nintendo
+001B11,D-Link
+001B21,Intel
+001B2F,Netgear
+001B54,Cisco
+001B63,Apple
+001BA9,Brother (tlačiareň)
+001C62,LG
+001CB3,Apple
+001CF0,D-Link
+001D0D,Sony
+001D0F,TP-Link
+001D4F,Apple
+001D60,ASUS
+001DD8,Microsoft
+001E2A,Netgear
+001E52,Apple
+001E58,D-Link
+001E8C,ASUS
+001EC2,Apple
+001F5B,Apple
+001FA7,Sony
+001FF3,Apple
+002119,Samsung
+0021E9,Apple
+0021FB,LG
+002215,ASUS
+00223F,Netgear
+002241,Apple
+0022A9,LG
+002312,Apple
+002332,Apple
+002339,Samsung
+00236C,Apple
+0023DF,Apple
+002436,Apple
+002454,Samsung
+0024B2,Netgear
+002500,Apple
+00254B,Apple
+0025BC,Apple
+0025E5,LG
+002608,Apple
+00264A,Apple
+0026AB,Epson (tlačiareň)
+0026B0,Apple
+0026BB,Apple
+002719,TP-Link
+002722,Ubiquiti
+00408C,Axis (kamera)
+004096,Cisco
+008077,Brother (tlačiareň)
+009ACD,Huawei
+009EC8,Xiaomi
+00A0C5,Zyxel
+00AA70,LG
+00E0FC,Huawei
+00FC8B,Amazon (Echo / Fire)
+0418D6,Ubiquiti
+041E64,Apple
+042665,Apple
+04C06F,Huawei
+04CF8C,Xiaomi
+04D4C4,ASUS
+0819A6,Huawei
+083AF2,Espressif (ESP32/ESP8266 – IoT)
+08606E,ASUS
+0C1DAF,Xiaomi
+0C3021,Apple
+0C47C9,Amazon (Echo / Fire)
+0C74C2,Apple
+0C8063,TP-Link
+102AB3,Xiaomi
+104780,Huawei
+10521C,Espressif (ESP32/ESP8266 – IoT)
+10683F,LG
+109ADD,Apple
+10BF48,ASUS
+10DDB1,Apple
+10FEED,TP-Link
+14109F,Apple
+14CC20,TP-Link
+14CF92,TP-Link
+14F65A,Xiaomi
+18A6F7,TP-Link
+18B430,Google / Nest
+18E829,Ubiquiti
+18FD74,MikroTik
+18FE34,Espressif (ESP32/ESP8266 – IoT)
+1C3BF3,TP-Link
+1C7EE5,D-Link
+1CABA7,Apple
+1CF29A,Google / Nest
+203CAE,Apple
+204E7F,Netgear
+20F3A3,Huawei
+240AC4,Espressif (ESP32/ESP8266 – IoT)
+245A4C,Ubiquiti
+2462AB,Espressif (ESP32/ESP8266 – IoT)
+246511,AVM (FRITZ!Box)
+246F28,Espressif (ESP32/ESP8266 – IoT)
+24A43C,Ubiquiti
+24B2DE,Espressif (ESP32/ESP8266 – IoT)
+28107B,D-Link
+286C07,Xiaomi
+286ED4,Huawei
+28CDC1,Raspberry Pi
+28CFDA,Apple
+28CFE9,Apple
+2C3033,Netgear
+2C3AE8,Espressif (ESP32/ESP8266 – IoT)
+2C56DC,ASUS
+2CC81B,MikroTik
+2CCF67,Raspberry Pi
+305A3A,ASUS
+30AEA4,Espressif (ESP32/ESP8266 – IoT)
+30B5C2,TP-Link
+3423BA,Samsung
+3431C4,AVM (FRITZ!Box)
+3480B3,Xiaomi
+349454,Espressif (ESP32/ESP8266 – IoT)
+34CDBE,Huawei
+34D270,Amazon (Echo / Fire)
+382C4A,ASUS
+3C0754,Apple
+3C15C2,Apple
+3C5AB4,Google / Nest
+3C71BF,Espressif (ESP32/ESP8266 – IoT)
+3C846A,TP-Link
+3CA62F,AVM (FRITZ!Box)
+3CA9F4,Intel
+3CBD3E,Xiaomi
+3CD92B,HP
+3CEF8C,Dahua (kamera)
+406C8F,Apple
+40A6D9,Apple
+40B4CD,Amazon (Echo / Fire)
+40F520,Espressif (ESP32/ESP8266 – IoT)
+4419B6,Hikvision (kamera)
+444E6D,AVM (FRITZ!Box)
+44D9E7,Ubiquiti
+483FDA,Espressif (ESP32/ESP8266 – IoT)
+4846FB,Huawei
+488F5A,MikroTik
+4C11AE,Espressif (ESP32/ESP8266 – IoT)
+4C11BF,Dahua (kamera)
+4C5E0C,MikroTik
+4C8D79,Apple
+4C9EFF,Zyxel
+50465D,ASUS
+50642B,Xiaomi
+50C7BF,TP-Link
+50D4F7,TP-Link
+545AA6,Espressif (ESP32/ESP8266 – IoT)
+546009,Google / Nest
+54AF97,TP-Link
+54C415,Hikvision (kamera)
+54C80F,TP-Link
+584498,Xiaomi
+5C0A5B,Samsung
+5C5948,Apple
+5C7D5E,Huawei
+5C95AE,Apple
+5CA6E6,TP-Link
+5CAAFD,Sonos
+5CCF7F,Espressif (ESP32/ESP8266 – IoT)
+5CE0C5,Intel
+5CF938,Apple
+600194,Espressif (ESP32/ESP8266 – IoT)
+602232,Ubiquiti
+60C547,Apple
+60E327,TP-Link
+60F81D,Apple
+640980,Xiaomi
+647002,TP-Link
+64B473,Xiaomi
+64D154,MikroTik
+64EB8C,Epson (tlačiareň)
+6854FD,Amazon (Echo / Fire)
+685B35,Apple
+687251,Ubiquiti
+68A86D,Apple
+68C63A,Espressif (ESP32/ESP8266 – IoT)
+68D79A,Ubiquiti
+6C3B6B,MikroTik
+6C4008,Apple
+6C5AB0,TP-Link
+70A741,Ubiquiti
+70DEE2,Apple
+744D28,MikroTik
+7451BA,Xiaomi
+7483C2,Ubiquiti
+74ACB9,Ubiquiti
+74C246,Amazon (Echo / Fire)
+7802F8,Xiaomi
+78471D,Samsung
+788A20,Ubiquiti
+78CA39,Apple
+78F557,Huawei
+7C1DD9,Xiaomi
+7C1E52,Microsoft
+7C6D62,Apple
+7C7A91,Intel
+7C9EBD,Espressif (ESP32/ESP8266 – IoT)
+7CC3A1,Apple
+7CDFA1,Espressif (ESP32/ESP8266 – IoT)
+7CFF4D,AVM (FRITZ!Box)
+802AA8,Ubiquiti
+807D3A,Espressif (ESP32/ESP8266 – IoT)
+80B686,Huawei
+840D8E,Espressif (ESP32/ESP8266 – IoT)
+8416F9,TP-Link
+84F3EB,Espressif (ESP32/ESP8266 – IoT)
+8853D4,Huawei
+8C2937,Apple
+8C7712,Samsung
+8C8590,Apple
+8CA982,Intel
+8CAAB5,Espressif (ESP32/ESP8266 – IoT)
+8CBEBE,Xiaomi
+9002A9,Dahua (kamera)
+90840D,Apple
+9094E4,D-Link
+90F652,TP-Link
+94350A,Samsung
+9457A5,HP
+949F3E,Sonos
+9803D8,Apple
+984827,TP-Link
+98B8E3,Apple
+98DAC4,TP-Link
+98F4AB,Espressif (ESP32/ESP8266 – IoT)
+98FA9B,Xiaomi
+9C28EF,Huawei
+9C3DCF,Netgear
+9C99A0,Xiaomi
+9C9C1F,Espressif (ESP32/ESP8266 – IoT)
+9CA2F4,TP-Link
+A002DC,Amazon (Echo / Fire)
+A00460,Netgear
+A020A6,Espressif (ESP32/ESP8266 – IoT)
+A086C6,Xiaomi
+A0F3C1,TP-Link
+A42BB0,TP-Link
+A434D9,Intel
+A45E60,Apple
+A47733,Google / Nest
+A47B9D,Espressif (ESP32/ESP8266 – IoT)
+A4CF12,Espressif (ESP32/ESP8266 – IoT)
+A4D1D2,Apple
+AC220B,ASUS
+AC67B2,Espressif (ESP32/ESP8266 – IoT)
+AC84C6,TP-Link
+ACBC32,Apple
+ACC1EE,Xiaomi
+ACCC8E,Axis (kamera)
+ACE215,Huawei
+B04E26,TP-Link
+B065BD,Apple
+B09575,TP-Link
+B0B2DC,Zyxel
+B0E235,Xiaomi
+B4E62D,Espressif (ESP32/ESP8266 – IoT)
+B4FBE4,Ubiquiti
+B827EB,Raspberry Pi
+B869F4,MikroTik
+B8E856,Apple
+B8E937,Sonos
+BC3BAF,Apple
+BCAD28,Hikvision (kamera)
+BCDDC2,Espressif (ESP32/ESP8266 – IoT)
+C03F0E,Netgear
+C04A00,TP-Link
+C056E3,Hikvision (kamera)
+C40BCB,Xiaomi
+C44F33,Espressif (ESP32/ESP8266 – IoT)
+C46E1F,TP-Link
+C4AD34,MikroTik
+C80E14,AVM (FRITZ!Box)
+C81479,Huawei
+C82A14,Apple
+C8BCC8,Apple
+C8BE19,D-Link
+CC07AB,Samsung
+CC2DE0,MikroTik
+CC50E3,Espressif (ESP32/ESP8266 – IoT)
+D46E5C,Huawei
+D4970B,Xiaomi
+D4CA6D,MikroTik
+D807B6,TP-Link
+D83ADD,Raspberry Pi
+D8A01D,Espressif (ESP32/ESP8266 – IoT)
+DC2C6E,MikroTik
+DC4F22,Espressif (ESP32/ESP8266 – IoT)
+DC9FDB,Ubiquiti
+DCA632,Raspberry Pi
+E0247F,Huawei
+E0508B,Dahua (kamera)
+E063DA,Ubiquiti
+E45F01,Raspberry Pi
+E48D8C,MikroTik
+E8508B,Samsung
+E868E7,Espressif (ESP32/ESP8266 – IoT)
+E8DE27,TP-Link
+E8DF70,AVM (FRITZ!Box)
+EC086B,TP-Link
+ECFABC,Espressif (ESP32/ESP8266 – IoT)
+F09FC2,Ubiquiti
+F0B429,Xiaomi
+F0D2F1,Amazon (Echo / Fire)
+F4CFE2,Cisco
+F4EC38,TP-Link
+F4F26D,TP-Link
+F4F5D8,Google / Nest
+F80113,Huawei
+F81A67,TP-Link
+F832E4,ASUS
+F8A45F,Xiaomi
+FC64BA,Xiaomi
+FCA667,Amazon (Echo / Fire)
+FCECDA,Ubiquiti

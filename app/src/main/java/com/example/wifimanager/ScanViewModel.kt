@@ -6,17 +6,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.wifimanager.data.OuiDb
 import com.example.wifimanager.data.PointStore
 import com.example.wifimanager.model.*
-import com.example.wifimanager.scan.BluetoothScanner
-import com.example.wifimanager.scan.LocationTracker
-import com.example.wifimanager.scan.WifiScanner
+import com.example.wifimanager.scan.*
+import kotlinx.coroutines.*
+import java.net.InetAddress
 
 class ScanViewModel(app: Application) : AndroidViewModel(app) {
     private val wifi = WifiScanner(app)
     private val bt = BluetoothScanner(app)
     private val tracker = LocationTracker(app)
+    private val compass = CompassTracker(app)
+    private val lan = LanScanner(app)
     private val store = PointStore(app)
+
+    init { OuiDb.init(app) }
 
     var wifiNets by mutableStateOf(listOf<WifiNet>()); private set
     var btDevices by mutableStateOf(listOf<BtDevice>()); private set
@@ -34,6 +40,14 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
     val btOn get() = bt.isEnabled()
     val btAvailable get() = bt.isAvailable()
 
+    // ------------------------------------------------------------ kompas
+    var heading by mutableStateOf(0f); private set
+    var compassOn by mutableStateOf(true)
+    val compassAvailable get() = compass.available
+    fun startCompass() = compass.start { heading = it }
+    fun stopCompass() = compass.stop()
+
+    // ------------------------------------------------------------ skenovanie
     fun refresh() {
         scanning = true
         var calls = 0
@@ -55,7 +69,7 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
     /** Uloží/aktualizuje miesta (WiFi aj Bluetooth), kde bol signál najsilnejší. */
     private fun recordAll() {
         val loc = location
-        if (loc == null || loc.accuracy > 150f) { pending = true; return }   // počká na polohu
+        if (loc == null || loc.accuracy > 150f) { pending = true; return }
         pending = false
         val map = points.associateBy { it.key }.toMutableMap()
         var changed = false
@@ -94,7 +108,6 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
     fun count(c: Category) =
         if (c == Category.BLUETOOTH) btDevices.size else wifiNets.count { it.category == c }
 
-    /** Podiel zabezpečených sietí (bez hotspotov) v %. */
     val securityScore: Int?
         get() {
             val base = wifiNets.filter { !it.isHotspot }
@@ -117,5 +130,91 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
             .sortedWith(compareByDescending<BtDevice> { it.paired }.thenByDescending { it.rssi ?: -200 })
     }
 
-    override fun onCleared() { wifi.stop(); bt.stop(); tracker.stop() }
+    // ------------------------------------------------------------ Evil Twin
+    private fun plainOpen(n: WifiNet) = n.securityLevel == SecurityLevel.OPEN && !n.securityLabel.contains("OWE")
+
+    fun twinRisk(n: WifiNet): TwinRisk {
+        if (n.ssid == "(skrytá sieť)") return TwinRisk.NONE
+        val same = wifiNets.filter { it.ssid == n.ssid }
+        val protectedNets = same.filter { it.securityLevel != SecurityLevel.OPEN }
+        val openNets = same.filter { plainOpen(it) }
+        if (protectedNets.isEmpty() || openNets.isEmpty()) return TwinRisk.NONE
+        if (!plainOpen(n)) return TwinRisk.HAS_OPEN_TWIN
+        val best = protectedNets.maxOf { it.signalDbm }
+        return if (n.signalDbm >= best - 5) TwinRisk.HIGH else TwinRisk.SUSPECT
+    }
+
+    fun highTwinNames(): List<String> =
+        wifiNets.filter { twinRisk(it) == TwinRisk.HIGH }.map { it.ssid }.distinct()
+
+    // ------------------------------------------------------------ test pripojenia
+    var pingRunning by mutableStateOf(false); private set
+    var gwIp by mutableStateOf<String?>(null); private set
+    var dnsServer by mutableStateOf<String?>(null); private set
+    var dnsResult by mutableStateOf<String?>(null); private set
+    var gwSamples by mutableStateOf(listOf<Double?>()); private set
+    var netSamples by mutableStateOf(listOf<Double?>()); private set
+    private var pingJob: Job? = null
+
+    fun togglePing() = if (pingRunning) stopPing() else startPing()
+
+    fun startPing() {
+        val ctx = getApplication<Application>()
+        val gw = NetTools.gateway(ctx)
+        gwIp = gw
+        dnsServer = NetTools.dns(ctx)
+        gwSamples = emptyList(); netSamples = emptyList(); dnsResult = null
+        pingRunning = true
+        pingJob = viewModelScope.launch {
+            launch(Dispatchers.IO) {
+                val t = System.nanoTime()
+                dnsResult = try {
+                    InetAddress.getByName("cloudflare.com")
+                    "DNS preklad: OK (${(System.nanoTime() - t) / 1_000_000} ms)"
+                } catch (e: Exception) { "DNS preklad: zlyhal" }
+            }
+            while (isActive) {
+                val (g, n) = coroutineScope {
+                    val a = async { gw?.let { NetTools.ping(it) } }
+                    val b = async { NetTools.ping("1.1.1.1") }
+                    a.await() to b.await()
+                }
+                if (gw != null) gwSamples = (gwSamples + listOf(g)).takeLast(40)
+                netSamples = (netSamples + listOf(n)).takeLast(40)
+                delay(1000)
+            }
+        }
+    }
+
+    fun stopPing() { pingJob?.cancel(); pingRunning = false }
+
+    // ------------------------------------------------------------ LAN sken
+    var lanDevices by mutableStateOf(listOf<LanDevice>()); private set
+    var lanScanning by mutableStateOf(false); private set
+    var lanProgress by mutableStateOf(0f); private set
+    var lanError by mutableStateOf<String?>(null); private set
+    var lanMacAvailable by mutableStateOf(true); private set
+    private var lanJob: Job? = null
+
+    fun startLan() {
+        if (lanScanning) return
+        lanError = null; lanDevices = emptyList(); lanProgress = 0f; lanScanning = true
+        lanJob = viewModelScope.launch {
+            try {
+                lanMacAvailable = lan.scan { d, p -> lanDevices = d; if (p >= 0f) lanProgress = p }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                lanError = e.message ?: "Sken zlyhal"
+            } finally {
+                lanScanning = false
+            }
+        }
+    }
+
+    fun stopLan() { lanJob?.cancel() }
+
+    override fun onCleared() {
+        wifi.stop(); bt.stop(); tracker.stop(); compass.stop(); pingJob?.cancel(); lanJob?.cancel()
+    }
 }

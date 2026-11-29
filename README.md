@@ -31,6 +31,15 @@ Mapové dlaždice vyžadujú internet. Predvolene sa používa tmavá mapa CARTO
 **Dôležité:** v `ui/MapScreen.kt` zmeň konštantu `USER_AGENT` na vlastný identifikátor (odkaz na tvoj repozitár alebo e-mail),
 inak ťa môže OpenStreetMap zablokovať ("access blocked – tile usage policy").
 
+## 🚀 Verzia 1.5
+- 🧭 **Kompas na radare** – radar sa otáča s tebou (`TYPE_ROTATION_VECTOR`), body zostávajú fixné voči severu; N/E/S/W na okraji.
+- 🏭 **Výrobca zariadenia (OUI)** – offline z `assets/oui.csv` (malá databáza). Kompletný zoznam IEEE: `python3 tools/update_oui.py oui.csv`.
+  Náhodné/privátne MAC sa označia; pri routeroch sa rozpozná virtuálna (guest) sieť.
+- 🚨 **Evil Twin** – varovanie, keď má otvorená sieť rovnaký názov ako zabezpečená (najmä so silným signálom).
+- 📶 **Test pripojenia** – živý graf odozvy (brána routera vs. 1.1.1.1), straty paketov a verdikt (WiFi vs. poskytovateľ).
+- 🖧 **LAN sken** – TCP sweep /24 + SSDP + mDNS + ARP, výpis IP / MAC / výrobcu / otvorených portov. Na Androide 10+ MAC adresy iných zariadení zvyčajne nie sú dostupné.
+- 🔐 **User-Agent** je viazaný na `BuildConfig` (`applicationId/verzia (kontakt)`). Kontakt nastav v `gradle.properties` (`appContact=`); debug build pri štarte upozorní a release build s predvolenou hodnotou zlyhá.
+
 Funkcie: sila signálu (% / dBm), pásmo (2.4 / 5 / 6 GHz), typ zabezpečenia, filtrovanie podľa kategórie,
 klepnutím na položku sa otvoria systémové nastavenia WiFi / Bluetooth na pripojenie.
 

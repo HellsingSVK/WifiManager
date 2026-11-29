@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.wifimanager.ScanViewModel
+import com.example.wifimanager.data.OuiDb
 import com.example.wifimanager.model.*
 import kotlinx.coroutines.delay
 
@@ -66,8 +67,14 @@ fun WifiManagerApp(vm: ScanViewModel = viewModel()) {
     var selectedBt by remember { mutableStateOf<BtDevice?>(null) }
     var selectedPoint by remember { mutableStateOf<SavedPoint?>(null) }
     var showClear by remember { mutableStateOf(false) }
+    var selectedLan by remember { mutableStateOf<LanDevice?>(null) }
 
     LaunchedEffect(Unit) { if (granted) vm.refresh() else launcher.launch(requiredPermissions()) }
+    // kompas beží len keď je zobrazený radar
+    DisposableEffect(vm.view, vm.compassOn) {
+        if (vm.view == ViewMode.RADAR && vm.compassOn) vm.startCompass() else vm.stopCompass()
+        onDispose { vm.stopCompass() }
+    }
     LaunchedEffect(granted) { while (granted) { delay(30_000); vm.refresh() } }   // auto-obnova
     LaunchedEffect(vm.scanning) { if (vm.scanning) { delay(8_000); vm.stopIndicator() } }
 
@@ -94,6 +101,16 @@ fun WifiManagerApp(vm: ScanViewModel = viewModel()) {
                 }
             }
             item { HeroCard(vm) }
+            val twinNames = vm.highTwinNames()
+            if (twinNames.isNotEmpty()) item(key = "twin-alert") {
+                AlertCard(
+                    "🚨 Možný Evil Twin (falošná WiFi)",
+                    "Sieť ${twinNames.joinToString(", ") { "„$it“" }} je v okolí dostupná aj ako otvorená so silným signálom. " +
+                        "Nepripájaj sa k otvorenej verzii.",
+                    Pal.Bad
+                )
+            }
+            if (vm.connected != null) item(key = "conn-test") { ConnectionCard(vm) }
             item { QuickActions(ctx) }
 
             if (!granted) item { Banner("Povoľ polohu a okolité zariadenia, inak Android neumožní vyhľadať siete.", "Povoliť") { launcher.launch(requiredPermissions()) } }
@@ -103,14 +120,36 @@ fun WifiManagerApp(vm: ScanViewModel = viewModel()) {
             }
 
             item { ViewToggle(vm) }
-            item { SearchBar(vm) }
-            item { FilterRow(vm) }
+            if (vm.view != ViewMode.LAN) {
+                item { SearchBar(vm) }
+                item { FilterRow(vm) }
+            }
 
             if (vm.view == ViewMode.RADAR) {
                 item {
-                    RadarMap(wifiList, btList, vm.filter, { selectedWifi = it }, { selectedBt = it })
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Pill(if (vm.compassOn) "🧭 Kompas: zap." else "🧭 Kompas: vyp.", vm.compassOn, Pal.Accent2) {
+                            vm.compassOn = !vm.compassOn
+                        }
+                        if (!vm.compassAvailable) {
+                            Spacer(Modifier.width(8.dp))
+                            Text("Senzor kompasu nie je dostupný", color = Pal.Muted, fontSize = 12.sp)
+                        } else if (vm.compassOn) {
+                            Spacer(Modifier.width(8.dp))
+                            Text("otoč sa – radar sa otáča s tebou", color = Pal.Muted, fontSize = 12.sp)
+                        }
+                    }
+                }
+                item {
+                    RadarMap(
+                        wifiList, btList, vm.filter,
+                        { if (vm.compassOn && vm.compassAvailable) vm.heading else 0f },
+                        { selectedWifi = it }, { selectedBt = it }
+                    )
                 }
                 item { RadarLegend() }
+            } else if (vm.view == ViewMode.LAN) {
+                lanSection(vm) { selectedLan = it }
             } else if (vm.view == ViewMode.MAP) {
                 item { NetworkMap(vm.visiblePoints(), vm.location) { selectedPoint = it } }
                 item { MapFooter(vm.points.size, vm.location?.accuracy) { showClear = true } }
@@ -125,10 +164,10 @@ fun WifiManagerApp(vm: ScanViewModel = viewModel()) {
                                 color = Pal.Muted, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp))
                         }
                     } else if (isBt) {
-                        items(btList, key = { "b${it.address}" }) { d -> BtRow(d) { selectedBt = d } }
+                        items(btList, key = { "b${it.address}" }) { d -> BtRow(d, OuiDb.vendor(d.address, false)) { selectedBt = d } }
                     } else {
                         items(byCat[cat].orEmpty(), key = { "w${it.ssid}${it.securityLabel}" }) { n ->
-                            WifiRow(n, vm.isConnected(n)) { selectedWifi = n }
+                            WifiRow(n, vm.isConnected(n), vm.twinRisk(n), OuiDb.vendor(n.bssid, true)) { selectedWifi = n }
                         }
                     }
                 }
@@ -137,10 +176,11 @@ fun WifiManagerApp(vm: ScanViewModel = viewModel()) {
         }
     }
 
-    selectedWifi?.let { n -> WifiDialog(n, vm.isConnected(n), { selectedWifi = null }) { openSettings(ctx, Settings.ACTION_WIFI_SETTINGS) } }
+    selectedWifi?.let { n -> WifiDialog(n, vm.isConnected(n), vm.twinRisk(n), OuiDb.vendor(n.bssid, true), { selectedWifi = null }) { openSettings(ctx, Settings.ACTION_WIFI_SETTINGS) } }
+    selectedLan?.let { d -> LanDialog(d) { selectedLan = null } }
     selectedPoint?.let { p -> PointDialog(p) { selectedPoint = null } }
     if (showClear) ClearDialog({ vm.clearPoints() }) { showClear = false }
-    selectedBt?.let { d -> BtDialog(d, { selectedBt = null }) { openSettings(ctx, Settings.ACTION_BLUETOOTH_SETTINGS) } }
+    selectedBt?.let { d -> BtDialog(d, OuiDb.vendor(d.address, false), { selectedBt = null }) { openSettings(ctx, Settings.ACTION_BLUETOOTH_SETTINGS) } }
 }
 
 // ---------------------------------------------------------------- hlavička
@@ -232,8 +272,8 @@ private fun Banner(text: String, action: String, onClick: () -> Unit) {
 
 @Composable
 private fun ViewToggle(vm: ScanViewModel) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        ViewMode.values().forEach { m ->
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(ViewMode.values().toList()) { m ->
             Pill(m.label, vm.view == m, Pal.Accent2) { vm.view = m }
         }
     }
@@ -290,7 +330,7 @@ private fun SectionHeader(cat: Category, count: Int) {
 // ---------------------------------------------------------------- riadky
 
 @Composable
-private fun WifiRow(n: WifiNet, connected: Boolean, onClick: () -> Unit) {
+private fun WifiRow(n: WifiNet, connected: Boolean, twin: TwinRisk, vendor: String?, onClick: () -> Unit) {
     val secColor = when (n.securityLevel) {
         SecurityLevel.SECURE -> Pal.Good
         SecurityLevel.WEAK -> Pal.Warn
@@ -312,17 +352,22 @@ private fun WifiRow(n: WifiNet, connected: Boolean, onClick: () -> Unit) {
                     Spacer(Modifier.width(8.dp))
                     Text("${n.band} • kanál ${n.channel}", color = Pal.Muted, fontSize = 12.sp)
                 }
+                if (vendor != null) Text(vendor, color = Pal.Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Column(horizontalAlignment = Alignment.End) {
                 SignalBars(n.signalPercent, secColor)
                 Text("${n.signalPercent}%", color = Pal.Muted, fontSize = 11.sp)
             }
         }
+        if (twin == TwinRisk.HIGH || twin == TwinRisk.SUSPECT) {
+            Spacer(Modifier.height(8.dp))
+            TwinBox(twin)
+        }
     }
 }
 
 @Composable
-private fun BtRow(d: BtDevice, onClick: () -> Unit) {
+private fun BtRow(d: BtDevice, vendor: String?, onClick: () -> Unit) {
     GlassCard(onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconBubble("🔵", Pal.Bt)
@@ -336,6 +381,7 @@ private fun BtRow(d: BtDevice, onClick: () -> Unit) {
                     Spacer(Modifier.width(8.dp))
                     Text(if (d.paired) "spárované" else "v okolí", color = Pal.Muted, fontSize = 12.sp)
                 }
+                if (vendor != null) Text(vendor, color = Pal.Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             d.signalPercent?.let {
                 Column(horizontalAlignment = Alignment.End) {
@@ -358,7 +404,7 @@ private fun DetailLine(label: String, value: String) {
 }
 
 @Composable
-private fun WifiDialog(n: WifiNet, connected: Boolean, onDismiss: () -> Unit, onSettings: () -> Unit) {
+private fun WifiDialog(n: WifiNet, connected: Boolean, twin: TwinRisk, vendor: String?, onDismiss: () -> Unit, onSettings: () -> Unit) {
     val clipboard = LocalClipboardManager.current
     val (advice, color) = when (n.securityLevel) {
         SecurityLevel.SECURE -> "Sieť je šifrovaná, je bezpečná na bežné používanie." to Pal.Good
@@ -376,8 +422,10 @@ private fun WifiDialog(n: WifiNet, connected: Boolean, onDismiss: () -> Unit, on
                 DetailLine("Pásmo", "${n.band} (kanál ${n.channel})")
                 DetailLine("Signál", "${n.signalPercent}% (${n.signalDbm} dBm)")
                 DetailLine("BSSID", n.bssid.ifEmpty { "–" })
+                vendor?.let { DetailLine("Výrobca", it) }
                 DetailLine("Stav", if (connected) "Pripojené" else "Nepripojené")
                 if (n.isHotspot) DetailLine("Typ", "Pravdepodobne mobilný hotspot")
+                if (twin != TwinRisk.NONE) { Spacer(Modifier.height(8.dp)); TwinBox(twin) }
                 Spacer(Modifier.height(12.dp))
                 Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(color.copy(alpha = 0.14f)).padding(12.dp)) {
                     Text(advice, color = color, fontSize = 13.sp)
@@ -392,7 +440,7 @@ private fun WifiDialog(n: WifiNet, connected: Boolean, onDismiss: () -> Unit, on
 }
 
 @Composable
-private fun BtDialog(d: BtDevice, onDismiss: () -> Unit, onSettings: () -> Unit) {
+private fun BtDialog(d: BtDevice, vendor: String?, onDismiss: () -> Unit, onSettings: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Pal.Surface,
@@ -402,6 +450,7 @@ private fun BtDialog(d: BtDevice, onDismiss: () -> Unit, onSettings: () -> Unit)
             Column {
                 DetailLine("Typ", d.type)
                 DetailLine("Adresa", d.address)
+                vendor?.let { DetailLine("Výrobca", it) }
                 DetailLine("Stav", if (d.paired) "Spárované" else "V okolí")
                 DetailLine("Signál", d.rssi?.let { "${d.signalPercent}% ($it dBm)" } ?: "–")
             }

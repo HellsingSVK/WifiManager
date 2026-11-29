@@ -26,6 +26,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.wifimanager.BuildConfig
 import com.example.wifimanager.model.SavedPoint
 import com.example.wifimanager.model.SecurityLevel
 import org.osmdroid.config.Configuration
@@ -45,8 +46,8 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.cos
 
-// !!! Zmeň na vlastný identifikátor (napr. odkaz na tvoj GitHub repozitár alebo e-mail).
-private const val USER_AGENT = "WifiManagerApp/1.4 (Android; https://github.com/TVOJ-UCET/wifi-manager)"
+// User-Agent sa skladá automaticky: applicationId/verzia (kontakt). Kontakt nastav v gradle.properties (appContact=...).
+private val USER_AGENT = "${BuildConfig.APPLICATION_ID}/${BuildConfig.VERSION_NAME} (${BuildConfig.CONTACT})"
 
 /** Satelitné snímky Esri World Imagery – bez API kľúča (poradie v URL je z/y/x). */
 private val ESRI_SAT = object : OnlineTileSourceBase(
