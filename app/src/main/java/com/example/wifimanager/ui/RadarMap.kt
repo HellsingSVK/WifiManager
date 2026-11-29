@@ -38,13 +38,13 @@ private data class Dot(
 )
 
 /** Odhad vzdialenosti z RSSI (model voľného priestoru – iba orientačne). */
-private fun distanceM(rssi: Int, mhz: Int): Double =
+internal fun distanceM(rssi: Int, mhz: Int): Double =
     10.0.pow((27.55 - 20 * log10(mhz.toDouble()) + abs(rssi)) / 20.0).coerceIn(1.0, 60.0)
 
 private fun normOf(d: Double): Float = (0.10 + 0.90 * ln(d) / ln(60.0)).toFloat()
 
 /** Smer Android nepozná, preto je uhol stabilný podľa hashu názvu/adresy. */
-private fun angleOf(key: String): Float = ((key.hashCode() and 0x7fffffff) % 360).toFloat()
+internal fun angleOf(key: String): Float = ((key.hashCode() and 0x7fffffff) % 360).toFloat()
 
 private fun pos(c: Offset, r: Float, d: Dot): Offset {
     val a = Math.toRadians(d.angleDeg.toDouble())
