@@ -59,9 +59,9 @@ fun NetworkMap(points: List<SavedPoint>, me: Location?, onPoint: (SavedPoint) ->
 
     val mapView = remember {
         Configuration.getInstance().apply {
-    userAgentValue = "WifiManagerApp/1.3 (Android; https://github.com/TVOJ-UCET/wifi-manager)"
-    osmdroidBasePath = File(ctx.cacheDir, "osmdroid2")
-    osmdroidTileCache = File(ctx.cacheDir, "osmdroid2/tiles")
+            userAgentValue = "WifiManagerApp/1.3 (Android; https://github.com/TVOJ-UCET/wifi-manager)"
+            osmdroidBasePath = File(ctx.cacheDir, "osmdroid2")
+            osmdroidTileCache = File(ctx.cacheDir, "osmdroid2/tiles")
 }
         }
         MapView(ctx).apply {
