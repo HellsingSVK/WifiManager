@@ -29,22 +29,35 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.wifimanager.model.SavedPoint
 import com.example.wifimanager.model.SecurityLevel
 import org.osmdroid.config.Configuration
+import org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.tileprovider.tilesource.XYTileSource
-import org.osmdroid.views.overlay.CopyrightOverlay
 import org.osmdroid.util.GeoPoint
+import org.osmdroid.util.MapTileIndex
 import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.CopyrightOverlay
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.TilesOverlay
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.cos
 
 // !!! Zmeň na vlastný identifikátor (napr. odkaz na tvoj GitHub repozitár alebo e-mail).
-// OpenStreetMap blokuje aplikácie bez jedinečného User-Agent.
-private const val USER_AGENT = "WifiManagerApp/1.3 (Android; https://github.com/TVOJ-UCET/wifi-manager)"
+private const val USER_AGENT = "WifiManagerApp/1.4 (Android; https://github.com/TVOJ-UCET/wifi-manager)"
+
+/** Satelitné snímky Esri World Imagery – bez API kľúča (poradie v URL je z/y/x). */
+private val ESRI_SAT = object : OnlineTileSourceBase(
+    "EsriSat", 0, 19, 256, ".jpg",
+    arrayOf("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/"),
+    "Tiles © Esri – Esri, Maxar, Earthstar Geographics"
+) {
+    override fun getTileURLString(pMapTileIndex: Long): String =
+        baseUrl + MapTileIndex.getZoom(pMapTileIndex) + "/" +
+            MapTileIndex.getY(pMapTileIndex) + "/" + MapTileIndex.getX(pMapTileIndex)
+}
 
 /** Tmavé mapové dlaždice CARTO (dáta © OpenStreetMap contributors, © CARTO). */
 private val CARTO_DARK = XYTileSource(
@@ -57,6 +70,8 @@ private val CARTO_DARK = XYTileSource(
     "© OpenStreetMap contributors © CARTO"
 )
 
+private val STYLE_NAMES = listOf("🛰 Satelit", "🌙 Tmavá", "🗺 Štandardná")
+
 private fun dot(ctx: Context, color: Int, sizeDp: Int): Drawable {
     val d = ctx.resources.displayMetrics.density
     val px = (sizeDp * d).toInt()
@@ -68,7 +83,19 @@ private fun dot(ctx: Context, color: Int, sizeDp: Int): Drawable {
     }
 }
 
-/** Skutočná mapa (OpenStreetMap) s uloženými miestami sietí a tvojou polohou. */
+/**
+ * Poloha bodu = miesto, kde sa zachytil najsilnejší signál, posunuté o odhadnutú
+ * vzdialenosť (z RSSI) v stabilnom smere – inak by sa všetky body prekrývali na jednom mieste.
+ */
+private fun displayPos(p: SavedPoint): GeoPoint {
+    val d = distanceM(p.signalDbm, p.freq)
+    val a = Math.toRadians(angleOf(p.key).toDouble())
+    val dLat = d * cos(a) / 111_320.0
+    val dLon = d * kotlin.math.sin(a) / (111_320.0 * cos(Math.toRadians(p.lat)))
+    return GeoPoint(p.lat + dLat, p.lon + dLon)
+}
+
+/** Mapa (satelit / tmavá / OpenStreetMap) s uloženými WiFi a Bluetooth bodmi a tvojou polohou. */
 @Composable
 fun NetworkMap(points: List<SavedPoint>, me: Location?, onPoint: (SavedPoint) -> Unit) {
     val ctx = LocalContext.current
@@ -77,22 +104,20 @@ fun NetworkMap(points: List<SavedPoint>, me: Location?, onPoint: (SavedPoint) ->
     val mapView = remember {
         Configuration.getInstance().apply {
             userAgentValue = USER_AGENT
-            // nová cesta, aby sa zahodili staré "blokované" dlaždice z cache
             osmdroidBasePath = File(ctx.cacheDir, "osmdroid2")
             osmdroidTileCache = File(ctx.cacheDir, "osmdroid2/tiles")
         }
         MapView(ctx).apply {
-            setTileSource(CARTO_DARK)
+            setTileSource(ESRI_SAT)
             setMultiTouchControls(true)
             isTilesScaledToDpi = true
             zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
-            controller.setZoom(17.0)
-            // mapa nesmie "kradnúť" posúvanie zoznamu
+            controller.setZoom(18.0)
             setOnTouchListener { v, _ -> v.parent?.requestDisallowInterceptTouchEvent(true); false }
         }
     }
 
-    var style by remember { mutableStateOf(0) }          // 0 = tmavá (CARTO), 1 = štandardná (OSM)
+    var style by remember { mutableStateOf(0) }          // 0 satelit, 1 tmavá, 2 OSM
     val applied = remember { intArrayOf(0) }
 
     DisposableEffect(lifecycle) {
@@ -113,19 +138,20 @@ fun NetworkMap(points: List<SavedPoint>, me: Location?, onPoint: (SavedPoint) ->
             modifier = Modifier.fillMaxSize(),
             update = { map ->
                 if (applied[0] != style) {
-                    if (style == 0) {
-                        map.setTileSource(CARTO_DARK)
-                        map.overlayManager.tilesOverlay.setColorFilter(null)
-                    } else {
-                        map.setTileSource(TileSourceFactory.MAPNIK)
-                        map.overlayManager.tilesOverlay.setColorFilter(TilesOverlay.INVERT_COLORS)
+                    when (style) {
+                        0 -> { map.setTileSource(ESRI_SAT); map.overlayManager.tilesOverlay.setColorFilter(null) }
+                        1 -> { map.setTileSource(CARTO_DARK); map.overlayManager.tilesOverlay.setColorFilter(null) }
+                        else -> {
+                            map.setTileSource(TileSourceFactory.MAPNIK)
+                            map.overlayManager.tilesOverlay.setColorFilter(TilesOverlay.INVERT_COLORS)
+                        }
                     }
                     applied[0] = style
                 }
                 map.overlays.clear()
                 points.forEach { p ->
                     map.overlays.add(Marker(map).apply {
-                        position = GeoPoint(p.lat, p.lon)
+                        position = displayPos(p)
                         setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
                         icon = dot(ctx, p.category.color().toArgb(), 22)
                         title = p.ssid
@@ -141,30 +167,30 @@ fun NetworkMap(points: List<SavedPoint>, me: Location?, onPoint: (SavedPoint) ->
                         setOnMarkerClickListener { _, _ -> true }
                     })
                 }
+                map.overlays.add(CopyrightOverlay(ctx).apply { setTextColor(0xFFFFFFFF.toInt()) })
                 if (map.tag == null) {
                     val first = me?.let { GeoPoint(it.latitude, it.longitude) }
-                        ?: points.firstOrNull()?.let { GeoPoint(it.lat, it.lon) }
+                        ?: points.firstOrNull()?.let { displayPos(it) }
                     if (first != null) {
-                        map.controller.setZoom(if (me != null) 18.0 else 16.0)
+                        map.controller.setZoom(18.0)
                         map.controller.setCenter(first)
                         map.tag = true
                     }
                 }
-                map.overlays.add(CopyrightOverlay(ctx).apply { setTextColor(0xFFFFFFFF.toInt()) })
                 map.invalidate()
             }
         )
         Text(
-            "${points.size} miest", color = Pal.Text, fontSize = 12.sp,
+            "${points.size} bodov", color = Pal.Text, fontSize = 12.sp,
             modifier = Modifier.align(Alignment.TopStart).padding(12.dp)
                 .clip(RoundedCornerShape(10.dp)).background(Pal.Bg.copy(alpha = 0.75f))
                 .padding(horizontal = 10.dp, vertical = 5.dp)
         )
         Text(
-            "🎨 Štýl", color = Pal.Text, fontSize = 12.sp,
+            STYLE_NAMES[style], color = Pal.Text, fontSize = 12.sp,
             modifier = Modifier.align(Alignment.TopEnd).padding(12.dp)
                 .clip(RoundedCornerShape(10.dp)).background(Pal.Bg.copy(alpha = 0.75f))
-                .clickable { style = 1 - style }
+                .clickable { style = (style + 1) % STYLE_NAMES.size }
                 .padding(horizontal = 10.dp, vertical = 5.dp)
         )
         Box(
@@ -182,15 +208,20 @@ fun NetworkMap(points: List<SavedPoint>, me: Location?, onPoint: (SavedPoint) ->
 }
 
 @Composable
-fun MapFooter(count: Int, hasLocation: Boolean, onClear: () -> Unit) {
+fun MapFooter(count: Int, accuracy: Float?, onClear: () -> Unit) {
     Column(Modifier.padding(horizontal = 4.dp)) {
         Text(
-            if (hasLocation)
-                "Body ukazujú miesto, kde si zachytil najsilnejší signál danej siete (približná poloha). " +
-                    "Prechádzaním okolím sa mapa dopĺňa. Dlaždice mapy vyžadujú internet; história sa ukladá len v tvojom telefóne."
+            if (accuracy != null)
+                "Poloha: presnosť ±${accuracy.toInt()} m. Body ukazujú, kde si zachytil najsilnejší signál " +
+                    "WiFi alebo Bluetooth zariadenia; vzdialenosť od teba je odhad zo sily signálu, takže poloha je približná. " +
+                    "Prechádzaním okolím sa mapa dopĺňa."
             else
-                "Čakám na GPS polohu – vyjdi von alebo zapni polohu v telefóne. Body sa ukladajú až po získaní polohy.",
+                "Čakám na GPS polohu – zapni polohu v telefóne a choď von alebo k oknu. Body sa uložia hneď po získaní polohy.",
             color = Pal.Muted, fontSize = 11.sp
+        )
+        Text(
+            "Dlaždice mapy vyžadujú internet. História sa ukladá len v tvojom telefóne.",
+            color = Pal.Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp)
         )
         if (count > 0) {
             Spacer(Modifier.height(8.dp))
@@ -210,12 +241,13 @@ private fun Line(label: String, value: String) {
 @Composable
 fun PointDialog(p: SavedPoint, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
-    val color = when (p.level) {
+    val color = if (p.isBt) Pal.Bt else when (p.level) {
         SecurityLevel.SECURE -> Pal.Good
         SecurityLevel.WEAK -> Pal.Warn
         SecurityLevel.OPEN -> Pal.Bad
     }
     val whenText = SimpleDateFormat("d.M.yyyy HH:mm", Locale.getDefault()).format(Date(p.time))
+    val pos = displayPos(p)
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Pal.Surface,
@@ -223,17 +255,18 @@ fun PointDialog(p: SavedPoint, onDismiss: () -> Unit) {
         title = { Text(p.ssid, color = Pal.Text, fontWeight = FontWeight.Bold) },
         text = {
             Column {
-                Box(Modifier.padding(bottom = 8.dp)) { Badge(p.security, color) }
-                Line("Najsilnejší signál", "${p.signalDbm} dBm")
+                Box(Modifier.padding(bottom = 8.dp)) { Badge(if (p.isBt) "Bluetooth • ${p.security}" else p.security, color) }
+                Line("Najsilnejší signál", "${p.signalDbm} dBm (~${distanceM(p.signalDbm, p.freq).toInt()} m)")
                 Line("Zachytené", whenText)
-                Line("Poloha", "%.5f, %.5f".format(p.lat, p.lon))
+                Line("Odhad polohy", "%.5f, %.5f".format(pos.latitude, pos.longitude))
+                if (p.isBt) Line("Adresa", p.address)
                 if (p.hotspot) Line("Typ", "Pravdepodobne mobilný hotspot")
             }
         },
         confirmButton = {
             TextButton(onClick = {
                 onDismiss()
-                val uri = Uri.parse("geo:${p.lat},${p.lon}?q=${p.lat},${p.lon}(${Uri.encode(p.ssid)})")
+                val uri = Uri.parse("geo:${pos.latitude},${pos.longitude}?q=${pos.latitude},${pos.longitude}(${Uri.encode(p.ssid)})")
                 runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             }) { Text("Navigovať", color = Pal.Accent, fontWeight = FontWeight.Bold) }
         },
@@ -248,7 +281,7 @@ fun ClearDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
         containerColor = Pal.Surface,
         shape = RoundedCornerShape(28.dp),
         title = { Text("Vymazať históriu?", color = Pal.Text, fontWeight = FontWeight.Bold) },
-        text = { Text("Všetky uložené miesta sietí sa natrvalo odstránia z telefónu.", color = Pal.Muted) },
+        text = { Text("Všetky uložené body sa natrvalo odstránia z telefónu.", color = Pal.Muted) },
         confirmButton = { TextButton(onClick = { onConfirm(); onDismiss() }) { Text("Vymazať", color = Pal.Bad, fontWeight = FontWeight.Bold) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Zrušiť", color = Pal.Muted) } }
     )
