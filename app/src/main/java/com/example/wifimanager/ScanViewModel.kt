@@ -37,34 +37,42 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
     fun refresh() {
         scanning = true
         var calls = 0
-        if (!tracker.active) tracker.start { location = it }
+        if (!tracker.active) tracker.start { location = it; if (pending) recordAll() }
         connected = wifi.connected()
         wifi.start {
             wifiNets = it
             connected = wifi.connected()
-            record(it)
+            recordAll()
             if (++calls >= 2) scanning = false
         }
-        bt.start { btDevices = it }
+        bt.start { btDevices = it; recordAll() }
     }
 
     fun stopIndicator() { scanning = false }
 
-    /** Uloží/aktualizuje miesto, kde bol signál siete najsilnejší. */
-    private fun record(nets: List<WifiNet>) {
-        val loc = location ?: return
-        if (loc.accuracy > 60f) return
+    private var pending = false
+
+    /** Uloží/aktualizuje miesta (WiFi aj Bluetooth), kde bol signál najsilnejší. */
+    private fun recordAll() {
+        val loc = location
+        if (loc == null || loc.accuracy > 150f) { pending = true; return }   // počká na polohu
+        pending = false
         val map = points.associateBy { it.key }.toMutableMap()
         var changed = false
-        nets.forEach { n ->
+        val now = System.currentTimeMillis()
+        wifiNets.forEach { n ->
             if (n.ssid == "(skrytá sieť)") return@forEach
-            val key = "${n.ssid}|${n.securityLabel}"
-            val old = map[key]
-            if (old == null || n.signalDbm > old.signalDbm) {
-                map[key] = SavedPoint(n.ssid, n.securityLabel, n.securityLevel, n.isHotspot,
-                    loc.latitude, loc.longitude, n.signalDbm, System.currentTimeMillis())
-                changed = true
-            }
+            val p = SavedPoint(n.ssid, n.securityLabel, n.securityLevel, n.isHotspot,
+                loc.latitude, loc.longitude, n.signalDbm, now, n.frequencyMhz)
+            val old = map[p.key]
+            if (old == null || n.signalDbm > old.signalDbm) { map[p.key] = p; changed = true }
+        }
+        btDevices.forEach { d ->
+            val r = d.rssi ?: return@forEach
+            val p = SavedPoint(d.name, d.type, SecurityLevel.SECURE, false,
+                loc.latitude, loc.longitude, r, now, 2440, true, d.address)
+            val old = map[p.key]
+            if (old == null || r > old.signalDbm) { map[p.key] = p; changed = true }
         }
         if (changed) {
             points = map.values.sortedByDescending { it.time }.take(800)
