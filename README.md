@@ -10,6 +10,19 @@ Android aplikácia (Kotlin + Jetpack Compose), ktorá zobrazuje okolité siete a
 | 📱 Mobilné hotspoty | Siete z telefónov (odhad podľa názvu: iPhone, Galaxy, AndroidAP…) |
 | 🔵 Bluetooth | Spárované a okolité zariadenia vrátane sily signálu |
 
+## ✨ Verzia 1.1 – prémiové rozhranie
+- tmavý dizajn s gradientovou hlavičkou a animovaným **skóre bezpečnosti** okolitých sietí
+- karta s aktuálne pripojenou sieťou (rýchlosť, signál, IP)
+- farebné odznaky zabezpečenia, animované pruhy signálu, číslo kanála
+- vyhľadávanie, zoradenie (signál / názov) a filtre podľa kategórií
+- detail siete s odporúčaním (napr. varovanie pri otvorenej sieti), kopírovanie názvu
+- rýchle tlačidlá do nastavení WiFi / Hotspot / Bluetooth, automatická obnova každých 30 s
+
+## 📡 Verzia 1.2 – mapa sietí (radar)
+Prepínač **Zoznam / Radar** zobrazí okolité siete a Bluetooth zariadenia na radarovej mape s otáčajúcim sa lúčom.
+Stred je tvoj telefón, kruhy označujú 3 / 10 / 30 / 60 m. Body majú farby podľa kategórie, klepnutím sa otvorí detail.
+Vzdialenosť je odhad zo sily signálu (RSSI); smer Android nezistí, preto je uhol bodu len stabilne rozmiestnený.
+
 Funkcie: sila signálu (% / dBm), pásmo (2.4 / 5 / 6 GHz), typ zabezpečenia, filtrovanie podľa kategórie,
 klepnutím na položku sa otvoria systémové nastavenia WiFi / Bluetooth na pripojenie.
 

@@ -1,14 +1,21 @@
 package com.example.wifimanager
 
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
-import androidx.compose.material3.MaterialTheme
+import androidx.activity.enableEdgeToEdge
+import com.example.wifimanager.ui.PremiumTheme
 import com.example.wifimanager.ui.WifiManagerApp
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
+        )
         super.onCreate(savedInstanceState)
-        setContent { MaterialTheme { WifiManagerApp() } }
+        setContent { PremiumTheme { WifiManagerApp() } }
     }
 }

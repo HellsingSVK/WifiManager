@@ -8,6 +8,7 @@ import android.content.IntentFilter
 import android.net.wifi.ScanResult
 import android.net.wifi.WifiManager
 import androidx.core.content.ContextCompat
+import com.example.wifimanager.model.ConnectedWifi
 import com.example.wifimanager.model.SecurityLevel
 import com.example.wifimanager.model.WifiNet
 
@@ -65,6 +66,22 @@ class WifiScanner(context: Context) {
             isHotspot = looksLikeHotspot(name)
         )
     }
+
+    /** Informácie o sieti, ku ktorej je telefón práve pripojený. */
+    @Suppress("DEPRECATION")
+    @SuppressLint("MissingPermission")
+    fun connected(): ConnectedWifi? = try {
+        val i = wm.connectionInfo
+        val name = i?.ssid?.trim('"')
+        if (i == null || i.networkId == -1 || name.isNullOrBlank() || name == "<unknown ssid>") null
+        else {
+            val ip = i.ipAddress
+            ConnectedWifi(
+                name, i.linkSpeed, i.rssi,
+                if (ip == 0) "" else "${ip and 0xff}.${ip shr 8 and 0xff}.${ip shr 16 and 0xff}.${ip shr 24 and 0xff}"
+            )
+        }
+    } catch (e: SecurityException) { null }
 
     companion object {
         /** Určí typ zabezpečenia z reťazca capabilities (napr. "[WPA2-PSK-CCMP][ESS]"). */

@@ -1,15 +1,19 @@
 package com.example.wifimanager.model
 
 /** Kategórie, do ktorých sa zoraďujú nájdené siete a zariadenia. */
-enum class Category(val title: String, val icon: String, val description: String) {
-    SECURE_WIFI("Zabezpečené WiFi", "🔒", "Chránené heslom (WPA2 / WPA3) – bezpečné"),
-    WEAK_WIFI("Slabo zabezpečené WiFi", "⚠️", "Zastarané šifrovanie (WEP / WPA) – nie je bezpečné"),
-    OPEN_WIFI("Free / otvorené WiFi", "🔓", "Bez hesla – dáta nemusia byť chránené"),
-    HOTSPOT("Mobilné hotspoty", "📱", "Siete zdieľané z mobilných telefónov"),
-    BLUETOOTH("Bluetooth", "🔵", "Spárované a okolité zariadenia")
+enum class Category(val title: String, val chip: String, val icon: String, val description: String) {
+    SECURE_WIFI("Zabezpečené WiFi", "Zabezpečené", "🔒", "Chránené heslom (WPA2 / WPA3) – bezpečné"),
+    WEAK_WIFI("Slabo zabezpečené WiFi", "Slabé", "⚠️", "Zastarané šifrovanie (WEP / WPA) – nie je bezpečné"),
+    OPEN_WIFI("Free / otvorené WiFi", "Free", "🔓", "Bez hesla – dáta nemusia byť chránené"),
+    HOTSPOT("Mobilné hotspoty", "Hotspoty", "📱", "Siete zdieľané z mobilných telefónov"),
+    BLUETOOTH("Bluetooth", "Bluetooth", "🔵", "Spárované a okolité zariadenia")
 }
 
 enum class SecurityLevel { OPEN, WEAK, SECURE }
+
+enum class ViewMode(val label: String) { LIST("📋 Zoznam"), RADAR("📡 Radar") }
+
+enum class Sort(val label: String) { SIGNAL("Signál"), NAME("Názov A–Z") }
 
 data class WifiNet(
     val ssid: String,
@@ -27,6 +31,14 @@ data class WifiNet(
             frequencyMhz < 5925 -> "5 GHz"
             else -> "6 GHz"
         }
+    val channel: Int
+        get() = when {
+            frequencyMhz in 2412..2472 -> (frequencyMhz - 2412) / 5 + 1
+            frequencyMhz == 2484 -> 14
+            frequencyMhz in 5000..5895 -> (frequencyMhz - 5000) / 5
+            frequencyMhz >= 5955 -> (frequencyMhz - 5950) / 5
+            else -> 0
+        }
     val category: Category
         get() = when {
             isHotspot -> Category.HOTSPOT
@@ -36,20 +48,14 @@ data class WifiNet(
         }
 }
 
+data class ConnectedWifi(val ssid: String, val speedMbps: Int, val signalDbm: Int, val ip: String)
+
 data class BtDevice(
     val name: String,
     val address: String,
     val rssi: Int?,
     val paired: Boolean,
     val type: String
-)
-
-/** Jednotný záznam pre zobrazenie v zozname. */
-data class Entry(
-    val id: String,
-    val category: Category,
-    val icon: String,
-    val title: String,
-    val subtitle: String,
-    val trailing: String
-)
+) {
+    val signalPercent: Int? get() = rssi?.let { ((it + 100) * 2).coerceIn(0, 100) }
+}
