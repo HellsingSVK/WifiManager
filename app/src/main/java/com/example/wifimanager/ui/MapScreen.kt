@@ -30,6 +30,8 @@ import com.example.wifimanager.model.SavedPoint
 import com.example.wifimanager.model.SecurityLevel
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.tileprovider.tilesource.XYTileSource
+import org.osmdroid.views.overlay.CopyrightOverlay
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
@@ -39,6 +41,21 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+// !!! Zmeň na vlastný identifikátor (napr. odkaz na tvoj GitHub repozitár alebo e-mail).
+// OpenStreetMap blokuje aplikácie bez jedinečného User-Agent.
+private const val USER_AGENT = "WifiManagerApp/1.3 (Android; https://github.com/TVOJ-UCET/wifi-manager)"
+
+/** Tmavé mapové dlaždice CARTO (dáta © OpenStreetMap contributors, © CARTO). */
+private val CARTO_DARK = XYTileSource(
+    "CartoDark", 0, 20, 256, ".png",
+    arrayOf(
+        "https://a.basemaps.cartocdn.com/dark_all/",
+        "https://b.basemaps.cartocdn.com/dark_all/",
+        "https://c.basemaps.cartocdn.com/dark_all/"
+    ),
+    "© OpenStreetMap contributors © CARTO"
+)
 
 private fun dot(ctx: Context, color: Int, sizeDp: Int): Drawable {
     val d = ctx.resources.displayMetrics.density
@@ -59,22 +76,24 @@ fun NetworkMap(points: List<SavedPoint>, me: Location?, onPoint: (SavedPoint) ->
 
     val mapView = remember {
         Configuration.getInstance().apply {
-            userAgentValue = "WifiManagerApp/1.3 (Android; https://github.com/TVOJ-UCET/wifi-manager)"
+            userAgentValue = USER_AGENT
+            // nová cesta, aby sa zahodili staré "blokované" dlaždice z cache
             osmdroidBasePath = File(ctx.cacheDir, "osmdroid2")
             osmdroidTileCache = File(ctx.cacheDir, "osmdroid2/tiles")
-}
         }
         MapView(ctx).apply {
-            setTileSource(TileSourceFactory.MAPNIK)
+            setTileSource(CARTO_DARK)
             setMultiTouchControls(true)
             isTilesScaledToDpi = true
             zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
             controller.setZoom(17.0)
-            overlayManager.tilesOverlay.setColorFilter(TilesOverlay.INVERT_COLORS) // tmavá mapa
             // mapa nesmie "kradnúť" posúvanie zoznamu
             setOnTouchListener { v, _ -> v.parent?.requestDisallowInterceptTouchEvent(true); false }
         }
     }
+
+    var style by remember { mutableStateOf(0) }          // 0 = tmavá (CARTO), 1 = štandardná (OSM)
+    val applied = remember { intArrayOf(0) }
 
     DisposableEffect(lifecycle) {
         val obs = LifecycleEventObserver { _, e ->
@@ -93,6 +112,16 @@ fun NetworkMap(points: List<SavedPoint>, me: Location?, onPoint: (SavedPoint) ->
             factory = { mapView },
             modifier = Modifier.fillMaxSize(),
             update = { map ->
+                if (applied[0] != style) {
+                    if (style == 0) {
+                        map.setTileSource(CARTO_DARK)
+                        map.overlayManager.tilesOverlay.setColorFilter(null)
+                    } else {
+                        map.setTileSource(TileSourceFactory.MAPNIK)
+                        map.overlayManager.tilesOverlay.setColorFilter(TilesOverlay.INVERT_COLORS)
+                    }
+                    applied[0] = style
+                }
                 map.overlays.clear()
                 points.forEach { p ->
                     map.overlays.add(Marker(map).apply {
@@ -121,6 +150,7 @@ fun NetworkMap(points: List<SavedPoint>, me: Location?, onPoint: (SavedPoint) ->
                         map.tag = true
                     }
                 }
+                map.overlays.add(CopyrightOverlay(ctx).apply { setTextColor(0xFFFFFFFF.toInt()) })
                 map.invalidate()
             }
         )
@@ -128,6 +158,13 @@ fun NetworkMap(points: List<SavedPoint>, me: Location?, onPoint: (SavedPoint) ->
             "${points.size} miest", color = Pal.Text, fontSize = 12.sp,
             modifier = Modifier.align(Alignment.TopStart).padding(12.dp)
                 .clip(RoundedCornerShape(10.dp)).background(Pal.Bg.copy(alpha = 0.75f))
+                .padding(horizontal = 10.dp, vertical = 5.dp)
+        )
+        Text(
+            "🎨 Štýl", color = Pal.Text, fontSize = 12.sp,
+            modifier = Modifier.align(Alignment.TopEnd).padding(12.dp)
+                .clip(RoundedCornerShape(10.dp)).background(Pal.Bg.copy(alpha = 0.75f))
+                .clickable { style = 1 - style }
                 .padding(horizontal = 10.dp, vertical = 5.dp)
         )
         Box(
