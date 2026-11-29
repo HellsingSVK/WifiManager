@@ -113,7 +113,7 @@ fun WifiManagerApp(vm: ScanViewModel = viewModel()) {
                 item { RadarLegend() }
             } else if (vm.view == ViewMode.MAP) {
                 item { NetworkMap(vm.visiblePoints(), vm.location) { selectedPoint = it } }
-                item { MapFooter(vm.points.size, vm.location != null) { showClear = true } }
+                item { MapFooter(vm.points.size, vm.location?.accuracy) { showClear = true } }
             } else {
                 cats.forEach { cat ->
                     val isBt = cat == Category.BLUETOOTH
