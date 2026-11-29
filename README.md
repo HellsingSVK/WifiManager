@@ -27,7 +27,9 @@ Vzdialenosť je odhad zo sily signálu (RSSI); smer Android nezistí, preto je u
 Záložka **Mapa** používa OpenStreetMap (knižnica osmdroid, bez API kľúča) v tmavom štýle.
 Pri každom skene sa k sieťam ukladá GPS poloha, kde bol signál najsilnejší – takto sa mapa dopĺňa, keď chodíš okolím.
 Klepnutím na bod uvidíš detail a môžeš spustiť navigáciu. Históriu možno vymazať; ukladá sa iba lokálne (`points.json`).
-Mapové dlaždice vyžadujú internet.
+Mapové dlaždice vyžadujú internet. Predvolene sa používa tmavá mapa CARTO, tlačidlom **🎨 Štýl** sa prepne na štandardnú OpenStreetMap.
+**Dôležité:** v `ui/MapScreen.kt` zmeň konštantu `USER_AGENT` na vlastný identifikátor (odkaz na tvoj repozitár alebo e-mail),
+inak ťa môže OpenStreetMap zablokovať ("access blocked – tile usage policy").
 
 Funkcie: sila signálu (% / dBm), pásmo (2.4 / 5 / 6 GHz), typ zabezpečenia, filtrovanie podľa kategórie,
 klepnutím na položku sa otvoria systémové nastavenia WiFi / Bluetooth na pripojenie.
