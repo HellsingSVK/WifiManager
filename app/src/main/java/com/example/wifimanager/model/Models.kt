@@ -60,7 +60,7 @@ data class BtDevice(
     val signalPercent: Int? get() = rssi?.let { ((it + 100) * 2).coerceIn(0, 100) }
 }
 
-/** Miesto, kde bol zachytený najsilnejší signál siete (približná poloha prístupového bodu). */
+/** Miesto, kde bol zachytený najsilnejší signál siete / Bluetooth zariadenia. */
 data class SavedPoint(
     val ssid: String,
     val security: String,
@@ -69,11 +69,15 @@ data class SavedPoint(
     val lat: Double,
     val lon: Double,
     val signalDbm: Int,
-    val time: Long
+    val time: Long,
+    val freq: Int = 2437,
+    val isBt: Boolean = false,
+    val address: String = ""
 ) {
-    val key: String get() = "$ssid|$security"
+    val key: String get() = if (isBt) "bt|$address" else "$ssid|$security"
     val category: Category
         get() = when {
+            isBt -> Category.BLUETOOTH
             hotspot -> Category.HOTSPOT
             level == SecurityLevel.SECURE -> Category.SECURE_WIFI
             level == SecurityLevel.WEAK -> Category.WEAK_WIFI
