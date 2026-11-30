@@ -40,6 +40,15 @@ inak ťa môže OpenStreetMap zablokovať ("access blocked – tile usage policy
 - 🖧 **LAN sken** – TCP sweep /24 + SSDP + mDNS + ARP, výpis IP / MAC / výrobcu / otvorených portov. Na Androide 10+ MAC adresy iných zariadení zvyčajne nie sú dostupné.
 - 🔐 **User-Agent** je viazaný na `BuildConfig` (`applicationId/verzia (kontakt)`). Kontakt nastav v `gradle.properties` (`appContact=`); debug build pri štarte upozorní a release build s predvolenou hodnotou zlyhá.
 
+## 🔎 Verzia 1.6 – detail siete a oprava mapy
+- Klepnutie na sieť otvorí **NetworkDetailScreen** s dvoma sekciami:
+  - **Pasívna analýza** (bez pripojenia): graf RSSI za 60 s + varovanie pri kolísaní nad 15 dBm, rozbor zabezpečenia (TKIP / WPS / WEP / otvorená),
+    Evil Twin, zaťaženie kanála, šírka kanála, generácia Wi-Fi, výrobca (OUI) a detekcia mesh.
+  - **Aktívna diagnostika** (🔒 odomkne sa po pripojení, sleduje sa cez `NetworkCallback`): ping brána vs. 1.1.1.1 s jitterom a stratou,
+    test rýchlosti (Cloudflare), captive portál, DNS + TLS kontrola a LAN sken.
+- **Mapa:** CARTO a Esri Dark dnes vyžadujú API kľúč. Štýly sú teraz 🛰 Satelit (Esri), ⛰ Topo (Esri), 🌙 Tmavá (invertované topo) a 🗺 OSM.
+  OSM funguje len s platným kontaktom v User-Agent – nastav `appContact` v `gradle.properties`.
+
 Funkcie: sila signálu (% / dBm), pásmo (2.4 / 5 / 6 GHz), typ zabezpečenia, filtrovanie podľa kategórie,
 klepnutím na položku sa otvoria systémové nastavenia WiFi / Bluetooth na pripojenie.
 

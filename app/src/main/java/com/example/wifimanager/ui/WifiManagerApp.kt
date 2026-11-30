@@ -176,7 +176,7 @@ fun WifiManagerApp(vm: ScanViewModel = viewModel()) {
         }
     }
 
-    selectedWifi?.let { n -> WifiDialog(n, vm.isConnected(n), vm.twinRisk(n), OuiDb.vendor(n.bssid, true), { selectedWifi = null }) { openSettings(ctx, Settings.ACTION_WIFI_SETTINGS) } }
+    selectedWifi?.let { n -> NetworkDetailScreen(vm, n) { selectedWifi = null } }
     selectedLan?.let { d -> LanDialog(d) { selectedLan = null } }
     selectedPoint?.let { p -> PointDialog(p) { selectedPoint = null } }
     if (showClear) ClearDialog({ vm.clearPoints() }) { showClear = false }

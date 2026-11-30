@@ -77,7 +77,7 @@ private fun LanHeader(vm: ScanViewModel) {
 }
 
 @Composable
-private fun LanRow(d: LanDevice, onClick: () -> Unit) {
+fun LanRow(d: LanDevice, onClick: () -> Unit) {
     GlassCard(onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconBubble(d.kind.first, Pal.Accent2)

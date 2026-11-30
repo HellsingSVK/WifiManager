@@ -22,7 +22,8 @@ data class WifiNet(
     val frequencyMhz: Int,
     val securityLabel: String,
     val securityLevel: SecurityLevel,
-    val isHotspot: Boolean
+    val isHotspot: Boolean,
+    val capabilities: String = ""
 ) {
     val signalPercent: Int get() = ((signalDbm + 100) * 2).coerceIn(0, 100)
     val band: String

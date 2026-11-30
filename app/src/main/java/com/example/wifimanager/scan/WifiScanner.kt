@@ -8,6 +8,8 @@ import android.content.IntentFilter
 import android.net.wifi.ScanResult
 import android.net.wifi.WifiManager
 import androidx.core.content.ContextCompat
+import android.os.Build
+import com.example.wifimanager.analysis.ApInfo
 import com.example.wifimanager.model.ConnectedWifi
 import com.example.wifimanager.model.SecurityLevel
 import com.example.wifimanager.model.WifiNet
@@ -63,9 +65,42 @@ class WifiScanner(context: Context) {
             frequencyMhz = frequency,
             securityLabel = label,
             securityLevel = level,
-            isHotspot = looksLikeHotspot(name)
+            isHotspot = looksLikeHotspot(name),
+            capabilities = capabilities
         )
     }
+
+    /** Surové záznamy všetkých BSSID (pre pasívnu analýzu detailu siete). */
+    @SuppressLint("MissingPermission")
+    fun readRaw(): List<ApInfo> = try {
+        wm.scanResults.map { it.toAp() }
+    } catch (e: SecurityException) { emptyList() }
+
+    @Suppress("DEPRECATION")
+    private fun ScanResult.toAp(): ApInfo {
+        val w = if (Build.VERSION.SDK_INT >= 23) channelWidth else 0
+        val width = when (w) { 1 -> 40; 2 -> 80; 3, 4 -> 160; 5 -> 320; else -> 20 }
+        val c0 = if (Build.VERSION.SDK_INT >= 23) centerFreq0 else 0
+        val std = if (Build.VERSION.SDK_INT >= 30) wifiStandard else 0
+        return ApInfo(
+            ssid = SSID.ifBlank { "(skrytá sieť)" }, bssid = BSSID ?: "", level = level, freq = frequency,
+            centerFreq = if (width > 20 && c0 > 0) c0 else frequency, widthMhz = width,
+            wifiStandard = std, capabilities = capabilities, timestampUs = timestamp
+        )
+    }
+
+    /** Požiada Android o nový sken (systém môže požiadavku obmedziť). */
+    @Suppress("DEPRECATION")
+    fun requestScan() { runCatching { wm.startScan() } }
+
+    /** (BSSID, RSSI) práve pripojenej siete – živé meranie. */
+    @Suppress("DEPRECATION")
+    @SuppressLint("MissingPermission")
+    fun connectedSample(): Pair<String, Int>? = try {
+        val i = wm.connectionInfo
+        val b = i?.bssid
+        if (i == null || b == null || b == "02:00:00:00:00:00") null else b to i.rssi
+    } catch (e: SecurityException) { null }
 
     /** Informácie o sieti, ku ktorej je telefón práve pripojený. */
     @Suppress("DEPRECATION")

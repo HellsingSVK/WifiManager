@@ -33,18 +33,35 @@ class LanScanner(private val ctx: Context) {
         )
     }
 
+    /** Zoznam hostiteľských adries v podsieti (pri maske /24–/30 podľa skutočnej masky, inak /24). */
+    private fun hostsOf(own: String, prefixLen: Int): List<String> {
+        val p = own.split('.').map { it.toInt() }
+        val ip = (p[0] shl 24) or (p[1] shl 16) or (p[2] shl 8) or p[3]
+        val pl = if (prefixLen in 24..30) prefixLen else 24
+        val mask = -1 shl (32 - pl)
+        val net = ip and mask
+        val bc = net or mask.inv()
+        return ((net + 1) until bc).map { "${(it ushr 24) and 255}.${(it ushr 16) and 255}.${(it ushr 8) and 255}.${it and 255}" }
+    }
+
     /** @return true ak sa podarilo načítať MAC adresy (ARP). */
-    suspend fun scan(onUpdate: (List<LanDevice>, Float) -> Unit): Boolean = withContext(Dispatchers.IO) {
-        val own = NetTools.ownIp(ctx) ?: throw IllegalStateException("Nie si pripojený k WiFi sieti.")
-        val gw = NetTools.gateway(ctx)
-        val prefix = own.substringBeforeLast('.') + "."
+    suspend fun scan(
+        ownOverride: String? = null,
+        gwOverride: String? = null,
+        prefixLen: Int = 24,
+        onUpdate: (List<LanDevice>, Float) -> Unit
+    ): Boolean = withContext(Dispatchers.IO) {
+        val own = ownOverride ?: NetTools.ownIp(ctx) ?: throw IllegalStateException("Nie si pripojený k WiFi sieti.")
+        val gw = gwOverride ?: NetTools.gateway(ctx)
+        val hosts = hostsOf(own, prefixLen)
+        val hostSet = hosts.toHashSet()
         val devices = ConcurrentHashMap<String, LanDevice>()
 
         fun push(progress: Float) = onUpdate(
             devices.values.sortedBy { it.ip.substringAfterLast('.').toIntOrNull() ?: 999 }, progress
         )
         fun upsert(ip: String, f: (LanDevice) -> LanDevice) {
-            if (!ip.startsWith(prefix)) return
+            if (ip !in hostSet) return
             devices.compute(ip) { _, old -> f(old ?: LanDevice(ip = ip, isGateway = ip == gw, isSelf = ip == own)) }
         }
 
@@ -56,32 +73,28 @@ class LanScanner(private val ctx: Context) {
             .createMulticastLock("wifimanager-lan").apply { setReferenceCounted(false); acquire() }
         try {
             coroutineScope {
-                // 1) SSDP + mDNS bežia na pozadí počas celého skenu
                 launch { ssdp { ip, info -> upsert(ip) { it.copy(info = info) }; push(-1f) } }
                 launch { mdns { ip, name, type ->
                     upsert(ip) { it.copy(hostname = if (it.isSelf) it.hostname else name, services = (it.services + type).distinct()) }
                     push(-1f)
                 } }
 
-                // 2) TCP sweep podsiete
+                // TCP sweep s obmedzenou paralelnosťou (Semaphore)
                 val sem = Semaphore(80)
                 val done = AtomicInteger(0)
-                (1..254).map { n ->
+                hosts.map { ip ->
                     async {
-                        val ip = prefix + n
                         val isAlive = sem.withPermit { ip != own && alive(ip) }
                         if (isAlive) upsert(ip) { it }
                         val d = done.incrementAndGet()
-                        if (d % 12 == 0) push(d / 254f * 0.6f)
+                        if (d % 12 == 0) push(d / hosts.size.toFloat() * 0.6f)
                     }
                 }.awaitAll()
 
-                // 3) ARP – doplní hostiteľov a MAC adresy (ak to Android dovolí)
                 var arp = readArp()
                 arp.forEach { (ip, mac) -> upsert(ip) { it.copy(mac = mac, vendor = OuiDb.vendor(mac, false)) } }
                 push(0.65f)
 
-                // 4) otvorené porty na nájdených zariadeniach
                 val targets = devices.keys.filter { it != own }
                 val doneP = AtomicInteger(0)
                 targets.map { ip ->
@@ -93,7 +106,7 @@ class LanScanner(private val ctx: Context) {
                     }
                 }.awaitAll()
 
-                delay(1200) // nechaj dobehnúť SSDP / mDNS odpovede
+                delay(1200)
                 arp = readArp()
                 arp.forEach { (ip, mac) -> upsert(ip) { it.copy(mac = mac, vendor = OuiDb.vendor(mac, false)) } }
                 push(1f)

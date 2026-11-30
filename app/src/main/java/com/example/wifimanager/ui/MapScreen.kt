@@ -47,31 +47,25 @@ import java.util.Locale
 import kotlin.math.cos
 
 // User-Agent sa skladá automaticky: applicationId/verzia (kontakt). Kontakt nastav v gradle.properties (appContact=...).
-private val USER_AGENT = "${BuildConfig.APPLICATION_ID}/${BuildConfig.VERSION_NAME} (${BuildConfig.CONTACT})"
+private val USER_AGENT = "WifiManagerApp/${BuildConfig.VERSION_NAME} (${BuildConfig.APPLICATION_ID}; ${BuildConfig.CONTACT})"
 
-/** Satelitné snímky Esri World Imagery – bez API kľúča (poradie v URL je z/y/x). */
-private val ESRI_SAT = object : OnlineTileSourceBase(
-    "EsriSat", 0, 19, 256, ".jpg",
-    arrayOf("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/"),
-    "Tiles © Esri – Esri, Maxar, Earthstar Geographics"
+/** Dlaždice Esri (ArcGIS) bez API kľúča – poradie v URL je z/y/x. */
+private fun esri(name: String, service: String, maxZoom: Int) = object : OnlineTileSourceBase(
+    name, 0, maxZoom, 256, ".jpg",
+    arrayOf("https://server.arcgisonline.com/ArcGIS/rest/services/$service/MapServer/tile/"),
+    "Tiles © Esri"
 ) {
     override fun getTileURLString(pMapTileIndex: Long): String =
         baseUrl + MapTileIndex.getZoom(pMapTileIndex) + "/" +
             MapTileIndex.getY(pMapTileIndex) + "/" + MapTileIndex.getX(pMapTileIndex)
 }
 
-/** Tmavé mapové dlaždice CARTO (dáta © OpenStreetMap contributors, © CARTO). */
-private val CARTO_DARK = XYTileSource(
-    "CartoDark", 0, 20, 256, ".png",
-    arrayOf(
-        "https://a.basemaps.cartocdn.com/dark_all/",
-        "https://b.basemaps.cartocdn.com/dark_all/",
-        "https://c.basemaps.cartocdn.com/dark_all/"
-    ),
-    "© OpenStreetMap contributors © CARTO"
-)
+private val ESRI_SAT = esri("EsriSat", "World_Imagery", 19)
+private val ESRI_TOPO = esri("EsriTopo", "World_Topo_Map", 19)
 
-private val STYLE_NAMES = listOf("🛰 Satelit", "🌙 Tmavá", "🗺 Štandardná")
+// Esri Dark Gray (Canvas) aj CARTO dnes vyžadujú API kľúč, preto je "Tmavá" invertovaná topo mapa.
+// "OSM" je štandardná OpenStreetMap – funguje len s platným kontaktom v User-Agent (appContact v gradle.properties).
+private val STYLE_NAMES = listOf("🛰 Satelit", "⛰ Topo", "🌙 Tmavá", "🗺 OSM")
 
 private fun dot(ctx: Context, color: Int, sizeDp: Int): Drawable {
     val d = ctx.resources.displayMetrics.density
@@ -105,8 +99,8 @@ fun NetworkMap(points: List<SavedPoint>, me: Location?, onPoint: (SavedPoint) ->
     val mapView = remember {
         Configuration.getInstance().apply {
             userAgentValue = USER_AGENT
-            osmdroidBasePath = File(ctx.cacheDir, "osmdroid2")
-            osmdroidTileCache = File(ctx.cacheDir, "osmdroid2/tiles")
+            osmdroidBasePath = File(ctx.cacheDir, "osmdroid4")
+            osmdroidTileCache = File(ctx.cacheDir, "osmdroid4/tiles")
         }
         MapView(ctx).apply {
             setTileSource(ESRI_SAT)
@@ -139,14 +133,12 @@ fun NetworkMap(points: List<SavedPoint>, me: Location?, onPoint: (SavedPoint) ->
             modifier = Modifier.fillMaxSize(),
             update = { map ->
                 if (applied[0] != style) {
-                    when (style) {
-                        0 -> { map.setTileSource(ESRI_SAT); map.overlayManager.tilesOverlay.setColorFilter(null) }
-                        1 -> { map.setTileSource(CARTO_DARK); map.overlayManager.tilesOverlay.setColorFilter(null) }
-                        else -> {
-                            map.setTileSource(TileSourceFactory.MAPNIK)
-                            map.overlayManager.tilesOverlay.setColorFilter(TilesOverlay.INVERT_COLORS)
-                        }
-                    }
+                    val src = when (style) { 0 -> ESRI_SAT; 1 -> ESRI_TOPO; 2 -> ESRI_TOPO; else -> TileSourceFactory.MAPNIK }
+                    map.setTileSource(src)
+                    map.overlayManager.tilesOverlay.setColorFilter(if (style == 2) TilesOverlay.INVERT_COLORS else null)
+                    val maxZ = src.maximumZoomLevel.toDouble()
+                    map.setMaxZoomLevel(maxZ)
+                    if (map.zoomLevelDouble > maxZ) map.controller.setZoom(maxZ)
                     applied[0] = style
                 }
                 map.overlays.clear()
