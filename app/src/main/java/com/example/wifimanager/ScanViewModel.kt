@@ -17,6 +17,8 @@ import com.example.wifimanager.model.*
 import com.example.wifimanager.scan.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.StateFlow
+import com.example.wifimanager.report.AuditData
+import com.example.wifimanager.report.ReportBuilder
 import java.net.InetAddress
 
 class ScanViewModel(app: Application) : AndroidViewModel(app) {
@@ -82,7 +84,7 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
             recordAll()
             if (++calls >= 2) scanning = false
         }
-        bt.start { btDevices = it; recordAll() }
+        bt.start { btDevices = it; recordAll(); watchTrackers() }
     }
 
     fun stopIndicator() { scanning = false }
@@ -293,6 +295,254 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ======================================================== BLE, sledovače, mobil, nástroje, roaming, export
+    private val trackerWatch = TrackerWatch()
+    var trackerAlerts by mutableStateOf(listOf<TrackerAlert>()); private set
+    var btBatteryBusy by mutableStateOf<String?>(null); private set
+    var btBatteryMsg by mutableStateOf<String?>(null); private set
+
+    private fun watchTrackers() {
+        val now = System.currentTimeMillis()
+        trackerWatch.record(btDevices, location, now)
+        trackerAlerts = trackerWatch.alerts(now)
+    }
+
+    fun ignoreTracker(key: String) {
+        trackerWatch.ignore(key)
+        trackerAlerts = trackerWatch.alerts(System.currentTimeMillis())
+    }
+
+    fun readBtBattery(address: String) {
+        btBatteryBusy = address; btBatteryMsg = null
+        bt.readBattery(address) { err -> btBatteryBusy = null; btBatteryMsg = err }
+    }
+
+    // ---- mobilná sieť
+    private val mobile = MobileRepository(app)
+    var mobileSnap by mutableStateOf<MobileSnapshot?>(null); private set
+    var compare by mutableStateOf(CompareState()); private set
+    private var mobileJob: Job? = null
+    private var compareJob: Job? = null
+
+    fun startMobile() {
+        if (mobileJob?.isActive == true) return
+        mobile.startDisplayListener()
+        mobileJob = viewModelScope.launch {
+            while (isActive) {
+                mobileSnap = withContext(Dispatchers.IO) { mobile.snapshot() }
+                delay(2000)
+            }
+        }
+    }
+
+    fun stopMobile() { mobileJob?.cancel(); mobile.stopDisplayListener() }
+
+    /** Porovná rýchlosť a odozvu Wi-Fi a mobilných dát (každý test spotrebuje desiatky MB). */
+    fun runCompare() {
+        if (compare.running) { compareJob?.cancel(); compare = compare.copy(running = false, phase = ""); return }
+        val wifiNet = diag.connection?.network
+        compare = CompareState(running = true, phase = "Pripravujem…")
+        compareJob = viewModelScope.launch {
+            var held: android.net.ConnectivityManager.NetworkCallback? = null
+            try {
+                var s = CompareState(running = true)
+                if (wifiNet != null) {
+                    compare = s.copy(phase = "Wi-Fi: odozva")
+                    val p = diagRepo.ping(wifiNet, "1.1.1.1", count = 6)
+                    s = s.copy(wifiPingMs = p.avgMs)
+                    compare = s.copy(phase = "Wi-Fi: sťahovanie")
+                    val d = diagRepo.download(wifiNet) { m -> compare = s.copy(liveMbps = m, phase = "Wi-Fi: sťahovanie") }
+                    s = s.copy(wifiMbps = d)
+                }
+                compare = s.copy(phase = "Mobilné dáta: pripájam…")
+                val got = mobile.acquireCellular()
+                if (got == null) {
+                    compare = s.copy(running = false, phase = "", error = "Mobilné dáta nie sú dostupné (vypnuté, bez SIM alebo bez pokrytia).")
+                    return@launch
+                }
+                held = got.second
+                val mp = diagRepo.ping(got.first, "1.1.1.1", count = 6)
+                s = s.copy(mobPingMs = mp.avgMs)
+                compare = s.copy(phase = "Mobilné dáta: sťahovanie")
+                val md = diagRepo.download(got.first) { m -> compare = s.copy(liveMbps = m, phase = "Mobilné dáta: sťahovanie") }
+                compare = s.copy(mobMbps = md, running = false, phase = "")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                compare = compare.copy(running = false, phase = "", error = e.message ?: "Test zlyhal")
+            } finally {
+                held?.let { mobile.release(it) }
+                if (compare.running) compare = compare.copy(running = false, phase = "")
+            }
+        }
+    }
+
+    // ---- verejná IP
+    private val ipRepo = PublicIpRepository(app)
+    var publicIp by mutableStateOf<PublicIpInfo?>(null); private set
+    var publicIpBusy by mutableStateOf(false); private set
+
+    fun lookupPublicIp(viaWifi: Boolean) {
+        if (publicIpBusy) return
+        publicIpBusy = true
+        val net = if (viaWifi) diag.connection?.network else null
+        viewModelScope.launch { try { publicIp = ipRepo.lookup(net) } finally { publicIpBusy = false } }
+    }
+
+    // ---- nástroje: port scanner, WoL, traceroute, WHOIS
+    var portRunning by mutableStateOf(false); private set
+    var portProgress by mutableStateOf(0f); private set
+    var portResults by mutableStateOf(listOf<PortResult>()); private set
+    var portError by mutableStateOf<String?>(null); private set
+    private var portJob: Job? = null
+
+    fun startPortScan(ip: String, full: Boolean) {
+        if (portRunning) { portJob?.cancel(); return }
+        val target = ip.trim()
+        if (!Toolbox.isPrivate(target)) {
+            portError = "Skenovať možno len adresy v lokálnej sieti (192.168.x.x, 10.x.x.x, 172.16–31.x.x)."; return
+        }
+        portError = null; portResults = emptyList(); portProgress = 0f; portRunning = true
+        portJob = viewModelScope.launch {
+            try {
+                PortScanner.scan(target, if (full) PortScanner.COMMON_1024 else PortScanner.RISKY, diag.connection?.network,
+                    { portProgress = it }) { r -> synchronized(this@ScanViewModel) { portResults = (portResults + r).sortedBy { it.port } } }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { portError = e.message ?: "Sken zlyhal" }
+            finally { portRunning = false }
+        }
+    }
+
+    var traceHops by mutableStateOf(listOf<Hop>()); private set
+    var traceRunning by mutableStateOf(false); private set
+    var traceError by mutableStateOf<String?>(null); private set
+    private var traceJob: Job? = null
+
+    fun startTrace(host: String) {
+        if (traceRunning) { traceJob?.cancel(); return }
+        val h = host.trim()
+        if (h.isEmpty()) { traceError = "Zadaj doménu alebo IP adresu"; return }
+        traceError = null; traceHops = emptyList(); traceRunning = true
+        traceJob = viewModelScope.launch {
+            try { traceError = Traceroute.run(h) { hop -> traceHops = traceHops + hop } }
+            finally { traceRunning = false }
+        }
+    }
+
+    var whoisRows by mutableStateOf(listOf<Pair<String, String>>()); private set
+    var whoisBusy by mutableStateOf(false); private set
+    var whoisError by mutableStateOf<String?>(null); private set
+
+    fun runWhois(q: String) {
+        if (whoisBusy) return
+        whoisBusy = true; whoisError = null; whoisRows = emptyList()
+        viewModelScope.launch {
+            try { whoisRows = Rdap.lookup(q) }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { whoisError = e.message ?: "Dotaz zlyhal" }
+            finally { whoisBusy = false }
+        }
+    }
+
+    private fun toolPrefs() = getApplication<Application>().getSharedPreferences("tools", android.content.Context.MODE_PRIVATE)
+    var wolMessage by mutableStateOf<String?>(null); private set
+    var wolRecent by mutableStateOf(toolPrefs().getString("wol", "")!!.split(';').filter { it.isNotBlank() }); private set
+
+    private fun broadcastAddr(): String {
+        val c = diag.connection ?: return "255.255.255.255"
+        val ip = c.ownIp ?: return "255.255.255.255"
+        val parts = ip.split('.').mapNotNull { it.toLongOrNull() }
+        if (parts.size != 4) return "255.255.255.255"
+        val p = c.prefix.coerceIn(8, 30)
+        val ipInt = (parts[0] shl 24) or (parts[1] shl 16) or (parts[2] shl 8) or parts[3]
+        val mask = (0xFFFFFFFFL shl (32 - p)) and 0xFFFFFFFFL
+        val b = ipInt or (mask.inv() and 0xFFFFFFFFL)
+        return "${(b shr 24) and 255}.${(b shr 16) and 255}.${(b shr 8) and 255}.${b and 255}"
+    }
+
+    fun sendWol(macText: String) {
+        val mac = Toolbox.parseMac(macText)
+        if (mac == null) { wolMessage = "⚠️ Neplatná MAC adresa (napr. AA:BB:CC:DD:EE:FF)"; return }
+        val norm = mac.joinToString(":") { "%02X".format(it) }
+        viewModelScope.launch {
+            try {
+                Toolbox.wake(mac, broadcastAddr(), diag.connection?.network)
+                wolMessage = "✅ Magic packet odoslaný na $norm (zobudenie vyžaduje zapnuté WoL v BIOSe a sieťovej karte)"
+                wolRecent = (listOf(norm) + wolRecent).distinct().take(5)
+                toolPrefs().edit().putString("wol", wolRecent.joinToString(";")).apply()
+            } catch (e: Exception) { wolMessage = "⚠️ ${e.message ?: "Odoslanie zlyhalo"}" }
+        }
+    }
+
+    // ---- roaming monitor
+    private val roamLog = RoamLog(app)
+    var roamEvents by mutableStateOf(roamLog.events); private set
+    var roamOn by mutableStateOf(true)
+    var connDetail by mutableStateOf<ConnDetail?>(null); private set
+    private var prevDetail: ConnDetail? = null
+
+    init {
+        viewModelScope.launch {
+            while (isActive) {
+                delay(1000)
+                if (roamOn) pollRoam()
+            }
+        }
+    }
+
+    private fun pollRoam() {
+        val cur = wifi.connectedDetail()
+        val p = prevDetail
+        if (cur != null && p != null && p.ssid == cur.ssid && !p.bssid.equals(cur.bssid, true)) {
+            roamLog.add(RoamEvent(System.currentTimeMillis(), cur.ssid, p.bssid, cur.bssid, p.rssi, cur.rssi, p.freq, cur.freq))
+            roamEvents = roamLog.events
+        }
+        prevDetail = cur
+        connDetail = cur
+    }
+
+    fun clearRoam() { roamLog.clear(); roamEvents = emptyList() }
+
+    /** Upozornenie, ak telefón „visí“ na slabom AP, hoci je v dosahu silnejší AP tej istej siete. */
+    fun stickyHint(): String? {
+        val cur = connDetail ?: return null
+        if (cur.rssi > -75) return null
+        val better = rawAps.filter { it.ssid == cur.ssid && !it.bssid.equals(cur.bssid, true) && it.level >= cur.rssi + 10 }
+            .maxByOrNull { it.level } ?: return null
+        return "Telefón visí na slabom AP (${cur.rssi} dBm), hoci je v dosahu silnejší ${better.bssid} (${better.level} dBm). Skús vypnúť a zapnúť Wi-Fi alebo sa priblížiť k nemu."
+    }
+
+    // ---- export auditu
+    var exporting by mutableStateOf(false); private set
+
+    private fun buildAudit(): AuditData {
+        val conn = diag.connection
+        val aps = rawAps
+        val reports = aps.sortedByDescending { it.level }.distinctBy { it.bssid }.take(45).map { NetworkAnalyzer.analyze(it, aps) }
+        return AuditData(
+            System.currentTimeMillis(), "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}",
+            "Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})",
+            conn, diag, conn?.bssid?.let { rssiHistory.value[it] }.orEmpty(), aps, reports, publicIp,
+            lanDevices, roamEvents, mobileSnap, trackerAlerts
+        )
+    }
+
+    fun exportReport(pdf: Boolean, onDone: (java.io.File?, String?) -> Unit) {
+        if (exporting) return
+        exporting = true
+        val data = buildAudit()
+        viewModelScope.launch {
+            try {
+                val f = withContext(Dispatchers.IO) {
+                    if (pdf) ReportBuilder.pdf(getApplication(), data) else ReportBuilder.html(getApplication(), data)
+                }
+                onDone(f, null)
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { onDone(null, e.message ?: "Export zlyhal") }
+            finally { exporting = false }
+        }
+    }
+
     // ------------------------------------------------------------ LAN sken
     var lanDevices by mutableStateOf(listOf<LanDevice>()); private set
     var lanScanning by mutableStateOf(false); private set
@@ -325,5 +575,6 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
     override fun onCleared() {
         wifi.stop(); bt.stop(); tracker.stop(); compass.stop(); pingJob?.cancel(); lanJob?.cancel()
         connectivity.stop(); dPingJob?.cancel(); speedJob?.cancel(); dnsJob?.cancel()
+        mobileJob?.cancel(); compareJob?.cancel(); mobile.stopDisplayListener(); portJob?.cancel(); traceJob?.cancel()
     }
 }

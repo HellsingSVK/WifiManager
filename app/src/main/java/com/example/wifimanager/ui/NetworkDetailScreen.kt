@@ -144,6 +144,7 @@ private fun DetailBody(vm: ScanViewModel, net: WifiNet, onClose: () -> Unit) {
             PingCard(vm)
             SpeedCard(vm)
             DnsTlsCard(vm)
+            PublicIpCard(vm, viaWifi = true)
             LanCard(vm) { selectedLan = it }
         }
         Spacer(Modifier.height(24.dp))

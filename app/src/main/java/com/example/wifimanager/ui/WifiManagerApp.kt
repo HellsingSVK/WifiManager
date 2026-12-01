@@ -75,6 +75,11 @@ fun WifiManagerApp(vm: ScanViewModel = viewModel()) {
         if (vm.view == ViewMode.RADAR && vm.compassOn) vm.startCompass() else vm.stopCompass()
         onDispose { vm.stopCompass() }
     }
+    // mobilná sieť sa číta len pri otvorenej záložke
+    DisposableEffect(vm.view) {
+        if (vm.view == ViewMode.MOBILE) vm.startMobile() else vm.stopMobile()
+        onDispose { vm.stopMobile() }
+    }
     LaunchedEffect(granted) { while (granted) { delay(30_000); vm.refresh() } }   // auto-obnova
     LaunchedEffect(vm.scanning) { if (vm.scanning) { delay(8_000); vm.stopIndicator() } }
 
@@ -111,6 +116,7 @@ fun WifiManagerApp(vm: ScanViewModel = viewModel()) {
                 )
             }
             if (vm.connected != null) item(key = "conn-test") { ConnectionCard(vm) }
+            vm.trackerAlerts.forEach { a -> item(key = "trk-${a.key}") { TrackerAlertCard(a) { vm.ignoreTracker(a.key) } } }
             item { QuickActions(ctx) }
 
             if (!granted) item { Banner("Povoľ polohu a okolité zariadenia, inak Android neumožní vyhľadať siete.", "Povoliť") { launcher.launch(requiredPermissions()) } }
@@ -120,7 +126,7 @@ fun WifiManagerApp(vm: ScanViewModel = viewModel()) {
             }
 
             item { ViewToggle(vm) }
-            if (vm.view != ViewMode.LAN) {
+            if (vm.view == ViewMode.LIST || vm.view == ViewMode.RADAR || vm.view == ViewMode.MAP) {
                 item { SearchBar(vm) }
                 item { FilterRow(vm) }
             }
@@ -150,6 +156,10 @@ fun WifiManagerApp(vm: ScanViewModel = viewModel()) {
                 item { RadarLegend() }
             } else if (vm.view == ViewMode.LAN) {
                 lanSection(vm) { selectedLan = it }
+            } else if (vm.view == ViewMode.MOBILE) {
+                mobileSection(vm)
+            } else if (vm.view == ViewMode.TOOLS) {
+                toolsSection(vm)
             } else if (vm.view == ViewMode.MAP) {
                 item { NetworkMap(vm.visiblePoints(), vm.location) { selectedPoint = it } }
                 item { MapFooter(vm.points.size, vm.location?.accuracy) { showClear = true } }
@@ -180,7 +190,13 @@ fun WifiManagerApp(vm: ScanViewModel = viewModel()) {
     selectedLan?.let { d -> LanDialog(d) { selectedLan = null } }
     selectedPoint?.let { p -> PointDialog(p) { selectedPoint = null } }
     if (showClear) ClearDialog({ vm.clearPoints() }) { showClear = false }
-    selectedBt?.let { d -> BtDialog(d, OuiDb.vendor(d.address, false), { selectedBt = null }) { openSettings(ctx, Settings.ACTION_BLUETOOTH_SETTINGS) } }
+    selectedBt?.let { d0 ->
+        val d = vm.btDevices.firstOrNull { it.address == d0.address } ?: d0
+        BtDetailDialog(
+            d, OuiDb.vendor(d.address, false), vm.btBatteryBusy == d.address, vm.btBatteryMsg,
+            { vm.readBtBattery(d.address) }, { selectedBt = null }
+        ) { openSettings(ctx, Settings.ACTION_BLUETOOTH_SETTINGS) }
+    }
 }
 
 // ---------------------------------------------------------------- hlavička
@@ -370,17 +386,21 @@ private fun WifiRow(n: WifiNet, connected: Boolean, twin: TwinRisk, vendor: Stri
 private fun BtRow(d: BtDevice, vendor: String?, onClick: () -> Unit) {
     GlassCard(onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBubble("🔵", Pal.Bt)
+            IconBubble(d.kindIcon, if (d.isTracker) Pal.Bad else Pal.Bt)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(d.name, color = Pal.Text, fontWeight = FontWeight.SemiBold, fontSize = 16.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Badge(d.type, Pal.Bt)
+                    Badge(d.type, if (d.isTracker) Pal.Bad else Pal.Bt)
                     Spacer(Modifier.width(8.dp))
                     Text(if (d.paired) "spárované" else "v okolí", color = Pal.Muted, fontSize = 12.sp)
                 }
+                val extra = listOfNotNull(
+                    d.battery?.let { "🔋 $it %" }, d.distanceM?.let { "≈ %.1f m".format(it) }, d.manufacturer
+                ).joinToString(" • ")
+                if (extra.isNotEmpty()) Text(extra, color = Pal.Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (vendor != null) Text(vendor, color = Pal.Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             d.signalPercent?.let {

@@ -102,6 +102,18 @@ class WifiScanner(context: Context) {
         if (i == null || b == null || b == "02:00:00:00:00:00") null else b to i.rssi
     } catch (e: SecurityException) { null }
 
+    /** SSID, BSSID, RSSI a frekvencia aktuálneho pripojenia (na sledovanie roamingu). */
+    @Suppress("DEPRECATION")
+    @SuppressLint("MissingPermission")
+    fun connectedDetail(): com.example.wifimanager.analysis.ConnDetail? = try {
+        val i = wm.connectionInfo
+        val ssid = i?.ssid?.trim('"')
+        val b = i?.bssid
+        if (i == null || i.networkId == -1 || ssid.isNullOrBlank() || ssid == "<unknown ssid>" ||
+            b.isNullOrBlank() || b == "02:00:00:00:00:00") null
+        else com.example.wifimanager.analysis.ConnDetail(ssid, b, i.rssi, i.frequency)
+    } catch (e: SecurityException) { null }
+
     /** Informácie o sieti, ku ktorej je telefón práve pripojený. */
     @Suppress("DEPRECATION")
     @SuppressLint("MissingPermission")

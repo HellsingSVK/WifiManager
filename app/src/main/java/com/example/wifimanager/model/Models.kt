@@ -11,7 +11,7 @@ enum class Category(val title: String, val chip: String, val icon: String, val d
 
 enum class SecurityLevel { OPEN, WEAK, SECURE }
 
-enum class ViewMode(val label: String) { LIST("📋 Zoznam"), RADAR("📡 Radar"), MAP("🗺 Mapa"), LAN("🖧 LAN") }
+enum class ViewMode(val label: String) { LIST("📋 Zoznam"), RADAR("📡 Radar"), MAP("🗺 Mapa"), LAN("🖧 LAN"), MOBILE("📶 Mobil"), TOOLS("🧰 Nástroje") }
 
 enum class Sort(val label: String) { SIGNAL("Signál"), NAME("Názov A–Z") }
 
@@ -56,9 +56,27 @@ data class BtDevice(
     val address: String,
     val rssi: Int?,
     val paired: Boolean,
-    val type: String
+    val type: String,
+    val isBle: Boolean = false,
+    val txPower: Int? = null,                 // vysielací výkon z reklamného paketu (dBm)
+    val kindIcon: String = "🔵",
+    val kindLabel: String? = null,            // slúchadlá, hodinky, TV, sledovač…
+    val manufacturer: String? = null,
+    val services: List<String> = emptyList(),
+    val trackerName: String? = null,          // AirTag / SmartTag / Tile…
+    val battery: Int? = null,                 // % (prečítané cez GATT Battery Service)
+    val connectable: Boolean = false
 ) {
     val signalPercent: Int? get() = rssi?.let { ((it + 100) * 2).coerceIn(0, 100) }
+    val isTracker: Boolean get() = trackerName != null
+
+    /** Výkon v 1 m ≈ Tx Power − 41 dB (voľný priestor, 2,4 GHz); bez Tx Power sa použije −59 dBm. */
+    val distanceM: Double?
+        get() {
+            val r = rssi ?: return null
+            val at1m = txPower?.let { it - 41 } ?: -59
+            return Math.pow(10.0, (at1m - r) / 20.0).coerceIn(0.1, 100.0)
+        }
 }
 
 /** Miesto, kde bol zachytený najsilnejší signál siete / Bluetooth zariadenia. */
