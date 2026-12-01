@@ -49,6 +49,13 @@ inak ťa môže OpenStreetMap zablokovať ("access blocked – tile usage policy
 - **Mapa:** CARTO a Esri Dark dnes vyžadujú API kľúč. Štýly sú teraz 🛰 Satelit (Esri), ⛰ Topo (Esri), 🌙 Tmavá (invertované topo) a 🗺 OSM.
   OSM funguje len s platným kontaktom v User-Agent – nastav `appContact` v `gradle.properties`.
 
+## 🧩 Verzia 1.7
+- **BLE detail:** typ zariadenia (slúchadlá, hodinky, TV, AirTag/SmartTag/Tile…), výrobca, Tx Power a presnejší odhad vzdialenosti, batéria cez GATT (len zariadenia s Battery Service).
+- **Detektor sledovačov:** upozorní na nepárované BLE zariadenie, ktoré zachytávaš dlho na rôznych GPS miestach (beží len pri otvorenej aplikácii; adresy BLE sa menia, takže nie je neomylný).
+- **Záložka 📶 Mobil:** RSRP / RSRQ / SINR, typ pripojenia (5G SA / NSA, LTE+), Cell ID, pásmo (B20, n78…) a porovnanie rýchlosti Wi-Fi vs. mobil.
+- **Verejná IP / ISP / krajina** (ipify + ipwho.is) v aktívnej diagnostike aj v nástrojoch, s indikáciou VPN.
+- **Záložka 🧰 Nástroje:** port scanner (len LAN), Wake-on-LAN, traceroute, WHOIS (RDAP), roaming monitor so zápisom prepnutí BSSID, export PDF / HTML auditu.
+
 Funkcie: sila signálu (% / dBm), pásmo (2.4 / 5 / 6 GHz), typ zabezpečenia, filtrovanie podľa kategórie,
 klepnutím na položku sa otvoria systémové nastavenia WiFi / Bluetooth na pripojenie.
 
