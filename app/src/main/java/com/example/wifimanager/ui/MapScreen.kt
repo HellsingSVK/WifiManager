@@ -47,10 +47,10 @@ import java.util.Locale
 import kotlin.math.cos
 
 // User-Agent sa skladá automaticky: applicationId/verzia (kontakt). Kontakt nastav v gradle.properties (appContact=...).
-private val USER_AGENT = "WifiManagerApp/${BuildConfig.VERSION_NAME} (${BuildConfig.APPLICATION_ID}; ${BuildConfig.CONTACT})"
+internal val USER_AGENT = "WifiManagerApp/${BuildConfig.VERSION_NAME} (${BuildConfig.APPLICATION_ID}; ${BuildConfig.CONTACT})"
 
 /** Dlaždice Esri (ArcGIS) bez API kľúča – poradie v URL je z/y/x. */
-private fun esri(name: String, service: String, maxZoom: Int) = object : OnlineTileSourceBase(
+internal fun esri(name: String, service: String, maxZoom: Int) = object : OnlineTileSourceBase(
     name, 0, maxZoom, 256, ".jpg",
     arrayOf("https://server.arcgisonline.com/ArcGIS/rest/services/$service/MapServer/tile/"),
     "Tiles © Esri"
@@ -60,14 +60,14 @@ private fun esri(name: String, service: String, maxZoom: Int) = object : OnlineT
             MapTileIndex.getY(pMapTileIndex) + "/" + MapTileIndex.getX(pMapTileIndex)
 }
 
-private val ESRI_SAT = esri("EsriSat", "World_Imagery", 19)
-private val ESRI_TOPO = esri("EsriTopo", "World_Topo_Map", 19)
+internal val ESRI_SAT = esri("EsriSat", "World_Imagery", 19)
+internal val ESRI_TOPO = esri("EsriTopo", "World_Topo_Map", 19)
 
 // Esri Dark Gray (Canvas) aj CARTO dnes vyžadujú API kľúč, preto je "Tmavá" invertovaná topo mapa.
 // "OSM" je štandardná OpenStreetMap – funguje len s platným kontaktom v User-Agent (appContact v gradle.properties).
 private val STYLE_NAMES = listOf("🛰 Satelit", "⛰ Topo", "🌙 Tmavá", "🗺 OSM")
 
-private fun dot(ctx: Context, color: Int, sizeDp: Int): Drawable {
+internal fun dot(ctx: Context, color: Int, sizeDp: Int): Drawable {
     val d = ctx.resources.displayMetrics.density
     val px = (sizeDp * d).toInt()
     return GradientDrawable().apply {

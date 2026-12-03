@@ -50,6 +50,7 @@ fun LazyListScope.mobileSection(vm: ScanViewModel) {
             }
         }
     }
+    item(key = "mob-track") { CellTrackCard(vm) }
     item(key = "mob-compare") { CompareCard(vm) }
     item(key = "mob-ip") { PublicIpCard(vm, viaWifi = false) }
 }

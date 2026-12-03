@@ -56,6 +56,15 @@ inak ťa môže OpenStreetMap zablokovať ("access blocked – tile usage policy
 - **Verejná IP / ISP / krajina** (ipify + ipwho.is) v aktívnej diagnostike aj v nástrojoch, s indikáciou VPN.
 - **Záložka 🧰 Nástroje:** port scanner (len LAN), Wake-on-LAN, traceroute, WHOIS (RDAP), roaming monitor so zápisom prepnutí BSSID, export PDF / HTML auditu.
 
+## 🛠 Verzia 1.8 – nové nástroje
+- **Strážca siete** (WorkManager): sken LAN na pozadí, zoznam dôveryhodných zariadení a notifikácia pri novom.
+- **Heatmapa signálu** na vlastnom pôdoryse, **analyzátor kanálov** s odporúčaním, **dlhodobý záznam kvality** s exportom CSV.
+- **DNS benchmark**, **bufferbloat test**, **UPnP** prehľad otvorených portov, **QR kód** na pripojenie k Wi-Fi.
+- **Bluetooth:** „nájdi zariadenie" (pípanie podľa signálu), história s grafom RSSI, prehliadač GATT služieb.
+- **Mobil:** záznam trasy s pokrytím (RSRP) na mape a história zmeny vysielača.
+- **Pomôcky:** DNS lookup (DoH), kalkulačka podsiete, kontrola TLS a hlavičiek webu, test IPv6, kontrola času (NTP), mDNS prehliadač.
+- Nástroje sú rozdelené do záložiek (Wi-Fi / Sieť / Pomôcky / Bluetooth / Report).
+
 Funkcie: sila signálu (% / dBm), pásmo (2.4 / 5 / 6 GHz), typ zabezpečenia, filtrovanie podľa kategórie,
 klepnutím na položku sa otvoria systémové nastavenia WiFi / Bluetooth na pripojenie.
 

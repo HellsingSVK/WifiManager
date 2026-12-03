@@ -31,17 +31,48 @@ import java.util.Locale
 
 /** Záložka „Nástroje": port scanner, WoL, traceroute, WHOIS, verejná IP, roaming monitor, export auditu. */
 fun LazyListScope.toolsSection(vm: ScanViewModel) {
-    item(key = "tool-ip") { PublicIpCard(vm, viaWifi = false) }
-    item(key = "tool-port") { PortScanCard(vm) }
-    item(key = "tool-wol") { WolCard(vm) }
-    item(key = "tool-trace") { TraceCard(vm) }
-    item(key = "tool-whois") { WhoisCard(vm) }
-    item(key = "tool-roam") { RoamingCard(vm) }
-    item(key = "tool-export") { ExportCard(vm) }
+    item(key = "tool-tabs") {
+        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(listOf("📡 Wi-Fi", "🌐 Sieť", "🧮 Pomôcky", "🔵 Bluetooth", "📄 Report")) { t ->
+                val i = listOf("📡 Wi-Fi", "🌐 Sieť", "🧮 Pomôcky", "🔵 Bluetooth", "📄 Report").indexOf(t)
+                Pill(t, vm.toolsTab == i, Pal.Accent) { vm.toolsTab = i }
+            }
+        }
+    }
+    when (vm.toolsTab) {
+        0 -> {
+            item(key = "t-chan") { ChannelCard(vm) }
+            item(key = "t-heat") { HeatmapCard(vm) }
+            item(key = "t-quality") { QualityCard(vm) }
+            item(key = "tool-roam") { RoamingCard(vm) }
+            item(key = "t-qr") { QrCard(vm) }
+        }
+        1 -> {
+            item(key = "tool-ip") { PublicIpCard(vm, viaWifi = false) }
+            item(key = "t-watch") { LanWatchCard() }
+            item(key = "t-dnsb") { DnsBenchCard(vm) }
+            item(key = "t-bloat") { BloatCard(vm) }
+            item(key = "tool-port") { PortScanCard(vm) }
+            item(key = "tool-wol") { WolCard(vm) }
+            item(key = "tool-trace") { TraceCard(vm) }
+            item(key = "tool-whois") { WhoisCard(vm) }
+            item(key = "t-upnp") { UpnpCard(vm) }
+            item(key = "t-mdns") { MdnsCard() }
+            item(key = "t-ipv6") { Ipv6Card() }
+            item(key = "t-ntp") { NtpCard() }
+        }
+        2 -> {
+            item(key = "t-dnsl") { DnsLookupCard() }
+            item(key = "t-subnet") { SubnetCard() }
+            item(key = "t-web") { WebCheckCard() }
+        }
+        3 -> item(key = "t-bth") { BtHistoryCard(vm) }
+        else -> item(key = "tool-export") { ExportCard(vm) }
+    }
 }
 
 @Composable
-private fun ToolField(value: String, onChange: (String) -> Unit, label: String, keyboard: KeyboardType = KeyboardType.Text) {
+internal fun ToolField(value: String, onChange: (String) -> Unit, label: String, keyboard: KeyboardType = KeyboardType.Text) {
     OutlinedTextField(
         value = value, onValueChange = onChange, singleLine = true, label = { Text(label) },
         modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
@@ -56,7 +87,7 @@ private fun ToolField(value: String, onChange: (String) -> Unit, label: String, 
 }
 
 @Composable
-private fun CardTitle(title: String, sub: String, action: (@Composable () -> Unit)? = null) {
+internal fun CardTitle(title: String, sub: String, action: (@Composable () -> Unit)? = null) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, color = Pal.Text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
@@ -67,7 +98,7 @@ private fun CardTitle(title: String, sub: String, action: (@Composable () -> Uni
     Spacer(Modifier.height(8.dp))
 }
 
-private fun riskColor(r: RiskLevel) = when (r) { RiskLevel.CRITICAL -> Pal.Bad; RiskLevel.MEDIUM -> Pal.Warn; RiskLevel.SECURE -> Pal.Good }
+internal fun riskColor(r: RiskLevel) = when (r) { RiskLevel.CRITICAL -> Pal.Bad; RiskLevel.MEDIUM -> Pal.Warn; RiskLevel.SECURE -> Pal.Good }
 
 // ============================================================ verejná IP
 @Composable
@@ -226,7 +257,7 @@ private fun RoamingCard(vm: ScanViewModel) {
 }
 
 // ============================================================ export PDF / HTML
-private fun shareFile(ctx: Context, f: File, mime: String) {
+internal fun shareFile(ctx: Context, f: File, mime: String) {
     val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", f)
     val send = Intent(Intent.ACTION_SEND).apply {
         type = mime; putExtra(Intent.EXTRA_STREAM, uri)

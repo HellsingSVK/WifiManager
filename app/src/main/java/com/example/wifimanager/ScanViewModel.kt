@@ -11,7 +11,12 @@ import com.example.wifimanager.analysis.*
 import com.example.wifimanager.analysis.ApInfo
 import com.example.wifimanager.analysis.RssiSample
 import com.example.wifimanager.analysis.RssiTracker
+import com.example.wifimanager.data.CellChange
+import com.example.wifimanager.data.CellPoint
 import com.example.wifimanager.data.OuiDb
+import com.example.wifimanager.data.QualitySample
+import com.example.wifimanager.data.QualityStore
+import com.example.wifimanager.data.TrackStore
 import com.example.wifimanager.data.PointStore
 import com.example.wifimanager.model.*
 import com.example.wifimanager.scan.*
@@ -305,6 +310,7 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
         val now = System.currentTimeMillis()
         trackerWatch.record(btDevices, location, now)
         trackerAlerts = trackerWatch.alerts(now)
+        recordBtSeen()
     }
 
     fun ignoreTracker(key: String) {
@@ -330,12 +336,13 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
         mobileJob = viewModelScope.launch {
             while (isActive) {
                 mobileSnap = withContext(Dispatchers.IO) { mobile.snapshot() }
+                mobileSnap?.let { recordCell(it) }
                 delay(2000)
             }
         }
     }
 
-    fun stopMobile() { mobileJob?.cancel(); mobile.stopDisplayListener() }
+    fun stopMobile() { if (trackOn) return; mobileJob?.cancel(); mobile.stopDisplayListener() }
 
     /** Porovná rýchlosť a odozvu Wi-Fi a mobilných dát (každý test spotrebuje desiatky MB). */
     fun runCompare() {
@@ -543,6 +550,99 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ======================================================== v1.8: kvalita, história BT, trasa mobilnej siete
+    var toolsTab by mutableStateOf(0)
+
+    // ---- dlhodobý záznam kvality (ping brány / internetu, signál)
+    private val qualityStore = QualityStore(app)
+    var qualityOn by mutableStateOf(false); private set
+    var qualitySamples by mutableStateOf(qualityStore.load(720)); private set
+    private var qualityJob: Job? = null
+
+    fun toggleQuality() {
+        if (qualityOn) { qualityJob?.cancel(); qualityOn = false; return }
+        qualityOn = true
+        qualityJob = viewModelScope.launch {
+            while (isActive) {
+                val c = diag.connection
+                if (c != null) {
+                    val (g, n) = coroutineScope {
+                        val a = async { c.gateway?.let { diagRepo.ping(c.network, it, count = 1, intervalMs = 0).avgMs } }
+                        val b = async { diagRepo.ping(c.network, "1.1.1.1", count = 1, intervalMs = 0).avgMs }
+                        a.await() to b.await()
+                    }
+                    val s = QualitySample(System.currentTimeMillis(), g, n, connDetail?.rssi, c.linkSpeedMbps)
+                    qualityStore.append(s)
+                    qualitySamples = (qualitySamples + s).takeLast(720)
+                }
+                delay(5000)
+            }
+        }
+    }
+
+    fun clearQuality() { qualityStore.clear(); qualitySamples = emptyList() }
+
+    fun exportQualityCsv(): java.io.File {
+        val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(java.util.Date())
+        return qualityStore.exportTo(java.io.File(getApplication<Application>().cacheDir, "reports/quality-$stamp.csv"))
+    }
+
+    // ---- história Bluetooth zariadení
+    var btSeen by mutableStateOf(mapOf<String, BtSeen>()); private set
+
+    private fun recordBtSeen() {
+        val now = System.currentTimeMillis()
+        val m = btSeen.toMutableMap()
+        btDevices.forEach { d ->
+            val r = d.rssi ?: return@forEach
+            val old = m[d.address]
+            val samples = ((old?.samples ?: emptyList()) + RssiSample(now, r)).filter { now - it.timeMs <= 600_000 }.takeLast(400)
+            m[d.address] = BtSeen(
+                d.address, if (d.name != "(bez názvu)") d.name else old?.name ?: d.name, d.kindIcon,
+                old?.first ?: now, now, minOf(old?.minRssi ?: r, r), maxOf(old?.maxRssi ?: r, r), samples
+            )
+        }
+        btSeen = m
+    }
+
+    // ---- záznam trasy mobilnej siete a zmeny vysielača
+    private val trackStore = TrackStore(app)
+    var trackOn by mutableStateOf(false); private set
+    var cellPoints by mutableStateOf(trackStore.load().first); private set
+    var cellChanges by mutableStateOf(trackStore.load().second); private set
+    private var lastCellKey: String? = null
+    private var lastCellPoint: CellPoint? = null
+
+    private fun recordCell(snap: MobileSnapshot) {
+        val c = snap.cells.firstOrNull { it.registered } ?: snap.cells.firstOrNull() ?: return
+        val now = System.currentTimeMillis()
+        val key = "${c.tech}:${c.cellId}"
+        if (lastCellKey != null && lastCellKey != key) {
+            cellChanges = (listOf(CellChange(now, lastCellKey, key, c.bandText, c.rsrp)) + cellChanges).take(300)
+            trackStore.save(cellPoints, cellChanges)
+        }
+        lastCellKey = key
+        if (!trackOn) return
+        val loc = location ?: return
+        if (loc.accuracy > 60f) return
+        val lp = lastCellPoint
+        val moved = lp?.let { val r = FloatArray(1); Location.distanceBetween(it.lat, it.lon, loc.latitude, loc.longitude, r); r[0] } ?: Float.MAX_VALUE
+        if (lp != null && moved < 15f && now - lp.t < 20_000) return
+        val p = CellPoint(now, loc.latitude, loc.longitude, c.rsrp, c.tech, c.bandText, c.cellId)
+        lastCellPoint = p
+        cellPoints = (cellPoints + p).takeLast(3000)
+    }
+
+    fun toggleTrack() {
+        if (trackOn) {
+            trackOn = false
+            trackStore.save(cellPoints, cellChanges)
+            if (view != ViewMode.MOBILE) stopMobile()
+        } else { trackOn = true; startMobile() }
+    }
+
+    fun clearTrack() { cellPoints = emptyList(); cellChanges = emptyList(); lastCellPoint = null; trackStore.save(emptyList(), emptyList()) }
+
     // ------------------------------------------------------------ LAN sken
     var lanDevices by mutableStateOf(listOf<LanDevice>()); private set
     var lanScanning by mutableStateOf(false); private set
@@ -575,6 +675,6 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
     override fun onCleared() {
         wifi.stop(); bt.stop(); tracker.stop(); compass.stop(); pingJob?.cancel(); lanJob?.cancel()
         connectivity.stop(); dPingJob?.cancel(); speedJob?.cancel(); dnsJob?.cancel()
-        mobileJob?.cancel(); compareJob?.cancel(); mobile.stopDisplayListener(); portJob?.cancel(); traceJob?.cancel()
+        mobileJob?.cancel(); qualityJob?.cancel(); compareJob?.cancel(); mobile.stopDisplayListener(); portJob?.cancel(); traceJob?.cancel()
     }
 }

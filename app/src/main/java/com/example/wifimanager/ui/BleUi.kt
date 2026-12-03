@@ -39,7 +39,7 @@ private fun BLine(label: String, value: String) {
 @Composable
 fun BtDetailDialog(
     d: BtDevice, vendor: String?, batteryBusy: Boolean, batteryMsg: String?,
-    onReadBattery: () -> Unit, onDismiss: () -> Unit, onSettings: () -> Unit
+    onReadBattery: () -> Unit, onFind: () -> Unit, onGatt: () -> Unit, onDismiss: () -> Unit, onSettings: () -> Unit
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -64,6 +64,11 @@ fun BtDetailDialog(
                     BLine("Vzdialenosť", "≈ %.1f m (%s)".format(it, if (d.txPower != null) "podľa Tx Power" else "hrubý odhad"))
                 }
                 if (d.services.isNotEmpty()) BLine("Služby", d.services.joinToString(", "))
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Pill("🔎 Nájsť", false, Pal.Accent2) { onFind() }
+                    if (d.isBle) Pill("🧬 Služby", false, Pal.Accent) { onGatt() }
+                }
                 if (d.isBle) {
                     Spacer(Modifier.height(6.dp))
                     if (d.battery != null) BLine("Batéria", "🔋 ${d.battery} %")

@@ -67,6 +67,8 @@ fun WifiManagerApp(vm: ScanViewModel = viewModel()) {
     var selectedBt by remember { mutableStateOf<BtDevice?>(null) }
     var selectedPoint by remember { mutableStateOf<SavedPoint?>(null) }
     var showClear by remember { mutableStateOf(false) }
+    var finderAddr by remember { mutableStateOf<String?>(null) }
+    var gattAddr by remember { mutableStateOf<String?>(null) }
     var selectedLan by remember { mutableStateOf<LanDevice?>(null) }
 
     LaunchedEffect(Unit) { if (granted) vm.refresh() else launcher.launch(requiredPermissions()) }
@@ -190,11 +192,13 @@ fun WifiManagerApp(vm: ScanViewModel = viewModel()) {
     selectedLan?.let { d -> LanDialog(d) { selectedLan = null } }
     selectedPoint?.let { p -> PointDialog(p) { selectedPoint = null } }
     if (showClear) ClearDialog({ vm.clearPoints() }) { showClear = false }
+    finderAddr?.let { a -> BtFinderDialog(vm, a) { finderAddr = null } }
+    gattAddr?.let { a -> GattDialog(a) { gattAddr = null } }
     selectedBt?.let { d0 ->
         val d = vm.btDevices.firstOrNull { it.address == d0.address } ?: d0
         BtDetailDialog(
             d, OuiDb.vendor(d.address, false), vm.btBatteryBusy == d.address, vm.btBatteryMsg,
-            { vm.readBtBattery(d.address) }, { selectedBt = null }
+            { vm.readBtBattery(d.address) }, { finderAddr = d.address; selectedBt = null }, { gattAddr = d.address; selectedBt = null }, { selectedBt = null }
         ) { openSettings(ctx, Settings.ACTION_BLUETOOTH_SETTINGS) }
     }
 }
