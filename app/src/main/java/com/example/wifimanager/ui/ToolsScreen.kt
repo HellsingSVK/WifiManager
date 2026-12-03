@@ -98,7 +98,7 @@ internal fun CardTitle(title: String, sub: String, action: (@Composable () -> Un
     Spacer(Modifier.height(8.dp))
 }
 
-internal fun riskColor(r: RiskLevel) = when (r) { RiskLevel.CRITICAL -> Pal.Bad; RiskLevel.MEDIUM -> Pal.Warn; RiskLevel.SECURE -> Pal.Good }
+private fun riskColor(r: RiskLevel) = when (r) { RiskLevel.CRITICAL -> Pal.Bad; RiskLevel.MEDIUM -> Pal.Warn; RiskLevel.SECURE -> Pal.Good }
 
 // ============================================================ verejná IP
 @Composable

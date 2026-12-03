@@ -1,6 +1,8 @@
 package com.example.wifimanager.ui
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -44,8 +46,8 @@ fun DnsLookupCard() {
         }
         ToolField(name, { name = it }, "Doména")
         Spacer(Modifier.height(6.dp))
-        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            androidx.compose.foundation.lazy.items(listOf("A", "AAAA", "MX", "TXT", "NS", "CNAME", "SOA")) { t -> Pill(t, type == t, Pal.Accent) { type = t } }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(listOf("A", "AAAA", "MX", "TXT", "NS", "CNAME", "SOA")) { t -> Pill(t, type == t, Pal.Accent) { type = t } }
         }
         status?.let { Text(it, color = if (it == "OK") Pal.Good else Pal.Warn, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)) }
         rows.forEach { a ->
