@@ -65,6 +65,11 @@ inak ťa môže OpenStreetMap zablokovať ("access blocked – tile usage policy
 - **Pomôcky:** DNS lookup (DoH), kalkulačka podsiete, kontrola TLS a hlavičiek webu, test IPv6, kontrola času (NTP), mDNS prehliadač.
 - Nástroje sú rozdelené do záložiek (Wi-Fi / Sieť / Pomôcky / Bluetooth / Report).
 
+## 🔗 Bluetooth v dvoch kategóriách
+- **Spárované Bluetooth** (pripojené hore, potom v dosahu, potom mimo dosahu) a **Bluetooth v okolí** (nespárované, podľa sily signálu).
+- Nespárované zariadenia sa dajú **spárovať** (systém zobrazí vlastné potvrdenie), BLE zariadenia sa dajú **pripojiť / odpojiť** cez GATT.
+- Klasické audio zariadenia (slúchadlá, reproduktory) Android aplikáciám nedovolí pripojiť – tlačidlo otvorí nastavenia Bluetooth.
+
 Funkcie: sila signálu (% / dBm), pásmo (2.4 / 5 / 6 GHz), typ zabezpečenia, filtrovanie podľa kategórie,
 klepnutím na položku sa otvoria systémové nastavenia WiFi / Bluetooth na pripojenie.
 

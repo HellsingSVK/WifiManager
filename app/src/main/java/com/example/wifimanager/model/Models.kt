@@ -6,8 +6,13 @@ enum class Category(val title: String, val chip: String, val icon: String, val d
     WEAK_WIFI("Slabo zabezpečené WiFi", "Slabé", "⚠️", "Zastarané šifrovanie (WEP / WPA) – nie je bezpečné"),
     OPEN_WIFI("Free / otvorené WiFi", "Free", "🔓", "Bez hesla – dáta nemusia byť chránené"),
     HOTSPOT("Mobilné hotspoty", "Hotspoty", "📱", "Siete zdieľané z mobilných telefónov"),
+    BT_PAIRED("Spárované Bluetooth", "Spárované", "🔗", "Zariadenia spárované s telefónom"),
+    BT_NEARBY("Bluetooth v okolí", "V okolí", "🔍", "Nespárované zariadenia v dosahu – môžeš ich spárovať"),
+    /** Všetky Bluetooth zariadenia dohromady (radar, mapa, súhrn) – v zozname sa nezobrazuje. */
     BLUETOOTH("Bluetooth", "Bluetooth", "🔵", "Spárované a okolité zariadenia")
 }
+
+fun Category.isBluetooth() = this == Category.BLUETOOTH || this == Category.BT_PAIRED || this == Category.BT_NEARBY
 
 enum class SecurityLevel { OPEN, WEAK, SECURE }
 
@@ -65,7 +70,8 @@ data class BtDevice(
     val services: List<String> = emptyList(),
     val trackerName: String? = null,          // AirTag / SmartTag / Tile…
     val battery: Int? = null,                 // % (prečítané cez GATT Battery Service)
-    val connectable: Boolean = false
+    val connectable: Boolean = false,
+    val connected: Boolean = false            // aktuálne pripojené (ACL / profil / GATT)
 ) {
     val signalPercent: Int? get() = rssi?.let { ((it + 100) * 2).coerceIn(0, 100) }
     val isTracker: Boolean get() = trackerName != null

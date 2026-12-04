@@ -87,8 +87,17 @@ fun WifiManagerApp(vm: ScanViewModel = viewModel()) {
 
     val wifiList = vm.visibleWifi()
     val btList = vm.visibleBt()
+    val pairedBt = vm.pairedBt()
+    val nearbyBt = vm.nearbyBt()
+    fun btAction(d: BtDevice): Pair<String, () -> Unit>? = when {
+        !d.paired -> "🔗 Spárovať" to { vm.pairBt(d.address) }
+        d.connected && d.isBle -> "⛔ Odpojiť" to { vm.disconnectBt(d.address) }
+        d.isBle && d.connectable && d.rssi != null -> "🔗 Pripojiť" to { vm.connectBt(d.address) }
+        d.rssi != null && !d.connected -> "⚙ Pripojiť v nastaveniach" to { openSettings(ctx, Settings.ACTION_BLUETOOTH_SETTINGS) }
+        else -> null
+    }
     val byCat = wifiList.groupBy { it.category }
-    val cats = Category.values().filter { vm.filter == null || vm.filter == it }
+    val cats = Category.values().filter { it != Category.BLUETOOTH && (vm.filter == null || vm.filter == it) }
     val onRefresh = { if (granted) vm.refresh() else launcher.launch(requiredPermissions()) }
 
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Pal.Bg, Color(0xFF0D1326))))) {
@@ -167,16 +176,34 @@ fun WifiManagerApp(vm: ScanViewModel = viewModel()) {
                 item { MapFooter(vm.points.size, vm.location?.accuracy) { showClear = true } }
             } else {
                 cats.forEach { cat ->
-                    val isBt = cat == Category.BLUETOOTH
-                    val size = if (isBt) btList.size else byCat[cat].orEmpty().size
+                    val btRows: List<BtDevice>? = when (cat) {
+                        Category.BT_PAIRED -> pairedBt
+                        Category.BT_NEARBY -> nearbyBt
+                        else -> null
+                    }
+                    val size = btRows?.size ?: byCat[cat].orEmpty().size
                     item(key = "h-$cat") { SectionHeader(cat, size) }
+                    if (btRows != null && vm.btActionMsg != null && (cat == Category.BT_PAIRED || vm.filter == Category.BT_NEARBY)) {
+                        item(key = "bt-msg-$cat") {
+                            Text(vm.btActionMsg ?: "", color = Pal.Accent2, fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp))
+                        }
+                    }
                     if (size == 0) {
                         item(key = "e-$cat") {
-                            Text(if (granted) "Nič nenájdené" else "Čaká na povolenia",
-                                color = Pal.Muted, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp))
+                            Text(
+                                when {
+                                    !granted -> "Čaká na povolenia"
+                                    cat == Category.BT_PAIRED -> "Žiadne spárované zariadenia"
+                                    cat == Category.BT_NEARBY -> "V okolí nič nenájdené – zapni Bluetooth a polohu"
+                                    else -> "Nič nenájdené"
+                                },
+                                color = Pal.Muted, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp)
+                            )
                         }
-                    } else if (isBt) {
-                        items(btList, key = { "b${it.address}" }) { d -> BtRow(d, OuiDb.vendor(d.address, false)) { selectedBt = d } }
+                    } else if (btRows != null) {
+                        items(btRows, key = { "b${cat.name}${it.address}" }) { d ->
+                            BtRow(d, OuiDb.vendor(d.address, false), btAction(d), vm.btActionBusy == d.address) { selectedBt = d }
+                        }
                     } else {
                         items(byCat[cat].orEmpty(), key = { "w${it.ssid}${it.securityLabel}" }) { n ->
                             WifiRow(n, vm.isConnected(n), vm.twinRisk(n), OuiDb.vendor(n.bssid, true)) { selectedWifi = n }
@@ -198,7 +225,10 @@ fun WifiManagerApp(vm: ScanViewModel = viewModel()) {
         val d = vm.btDevices.firstOrNull { it.address == d0.address } ?: d0
         BtDetailDialog(
             d, OuiDb.vendor(d.address, false), vm.btBatteryBusy == d.address, vm.btBatteryMsg,
-            { vm.readBtBattery(d.address) }, { finderAddr = d.address; selectedBt = null }, { gattAddr = d.address; selectedBt = null }, { selectedBt = null }
+            { vm.readBtBattery(d.address) }, { finderAddr = d.address; selectedBt = null }, { gattAddr = d.address; selectedBt = null },
+            vm.btActionBusy == d.address, vm.btActionMsg,
+            { vm.pairBt(d.address) }, { vm.connectBt(d.address) }, { vm.disconnectBt(d.address) },
+            { selectedBt = null }
         ) { openSettings(ctx, Settings.ACTION_BLUETOOTH_SETTINGS) }
     }
 }
@@ -327,7 +357,7 @@ private fun SearchBar(vm: ScanViewModel) {
 private fun FilterRow(vm: ScanViewModel) {
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         item { Pill("Všetko", vm.filter == null, Pal.Accent) { vm.filter = null } }
-        items(Category.values().toList()) { c ->
+        items(Category.values().filter { it != Category.BLUETOOTH }) { c ->
             Pill("${c.icon} ${c.chip} ${vm.count(c)}", vm.filter == c, c.color()) {
                 vm.filter = if (vm.filter == c) null else c
             }
@@ -387,7 +417,7 @@ private fun WifiRow(n: WifiNet, connected: Boolean, twin: TwinRisk, vendor: Stri
 }
 
 @Composable
-private fun BtRow(d: BtDevice, vendor: String?, onClick: () -> Unit) {
+private fun BtRow(d: BtDevice, vendor: String?, action: Pair<String, () -> Unit>?, busy: Boolean, onClick: () -> Unit) {
     GlassCard(onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconBubble(d.kindIcon, if (d.isTracker) Pal.Bad else Pal.Bt)
@@ -399,13 +429,21 @@ private fun BtRow(d: BtDevice, vendor: String?, onClick: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Badge(d.type, if (d.isTracker) Pal.Bad else Pal.Bt)
                     Spacer(Modifier.width(8.dp))
-                    Text(if (d.paired) "spárované" else "v okolí", color = Pal.Muted, fontSize = 12.sp)
+                    if (d.connected) { Badge("Pripojené", Pal.Good); Spacer(Modifier.width(8.dp)) }
+                    Text(
+                        when { d.paired && d.rssi == null -> "mimo dosahu"; d.paired -> "v dosahu"; else -> "dostupné" },
+                        color = Pal.Muted, fontSize = 12.sp
+                    )
                 }
                 val extra = listOfNotNull(
                     d.battery?.let { "🔋 $it %" }, d.distanceM?.let { "≈ %.1f m".format(it) }, d.manufacturer
                 ).joinToString(" • ")
                 if (extra.isNotEmpty()) Text(extra, color = Pal.Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (vendor != null) Text(vendor, color = Pal.Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (action != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Pill(if (busy) "Čakám…" else action.first, busy, Pal.Accent2) { if (!busy) action.second() }
+                }
             }
             d.signalPercent?.let {
                 Column(horizontalAlignment = Alignment.End) {

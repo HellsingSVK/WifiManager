@@ -26,6 +26,8 @@ fun Category.color(): Color = when (this) {
     Category.WEAK_WIFI -> Pal.Warn
     Category.OPEN_WIFI -> Pal.Bad
     Category.HOTSPOT -> Pal.Hot
+    Category.BT_PAIRED -> Pal.Good
+    Category.BT_NEARBY -> Pal.Accent2
     Category.BLUETOOTH -> Pal.Bt
 }
 

@@ -135,14 +135,19 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
     fun visiblePoints(): List<SavedPoint> {
         val q = query.trim().lowercase()
         return points.filter {
-            (filter == null || it.category == filter) && (q.isEmpty() || it.ssid.lowercase().contains(q))
+            (filter == null || it.category == filter || (filter?.isBluetooth() == true && it.category == Category.BLUETOOTH)) &&
+                (q.isEmpty() || it.ssid.lowercase().contains(q))
         }
     }
 
     fun isConnected(n: WifiNet) = connected?.ssid == n.ssid
 
-    fun count(c: Category) =
-        if (c == Category.BLUETOOTH) btDevices.size else wifiNets.count { it.category == c }
+    fun count(c: Category): Int = when (c) {
+        Category.BLUETOOTH -> btDevices.size
+        Category.BT_PAIRED -> btDevices.count { it.paired }
+        Category.BT_NEARBY -> btDevices.count { !it.paired && it.rssi != null }
+        else -> wifiNets.count { it.category == c }
+    }
 
     val securityScore: Int?
         get() {
@@ -165,6 +170,28 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
             .filter { q.isEmpty() || it.name.lowercase().contains(q) }
             .sortedWith(compareByDescending<BtDevice> { it.paired }.thenByDescending { it.rssi ?: -200 })
     }
+
+    /** Spárované zariadenia: pripojené hore, potom tie v dosahu, na konci tie mimo dosahu. */
+    fun pairedBt(): List<BtDevice> = visibleBt().filter { it.paired }
+        .sortedWith(compareByDescending<BtDevice> { it.connected }.thenByDescending { it.rssi != null }.thenByDescending { it.rssi ?: -200 })
+
+    /** Nespárované zariadenia zachytené v okolí (podľa sily signálu). */
+    fun nearbyBt(): List<BtDevice> = visibleBt().filter { !it.paired && it.rssi != null }
+
+    var btActionBusy by mutableStateOf<String?>(null); private set
+    var btActionMsg by mutableStateOf<String?>(null); private set
+
+    fun pairBt(address: String) {
+        btActionBusy = address; btActionMsg = "Potvrď párovanie v okne systému…"
+        bt.pair(address) { err -> btActionBusy = null; btActionMsg = err?.let { "⚠️ $it" } ?: "✅ Zariadenie je spárované" }
+    }
+
+    fun connectBt(address: String) {
+        btActionBusy = address; btActionMsg = "Pripájam…"
+        bt.connect(address) { err -> btActionBusy = null; btActionMsg = err?.let { "⚠️ $it" } ?: "✅ Pripojené" }
+    }
+
+    fun disconnectBt(address: String) { bt.disconnect(address); btActionMsg = "Odpojené" }
 
     // ------------------------------------------------------------ Evil Twin
     private fun plainOpen(n: WifiNet) = n.securityLevel == SecurityLevel.OPEN && !n.securityLabel.contains("OWE")

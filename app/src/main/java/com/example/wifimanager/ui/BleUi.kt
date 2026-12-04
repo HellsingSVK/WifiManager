@@ -39,7 +39,9 @@ private fun BLine(label: String, value: String) {
 @Composable
 fun BtDetailDialog(
     d: BtDevice, vendor: String?, batteryBusy: Boolean, batteryMsg: String?,
-    onReadBattery: () -> Unit, onFind: () -> Unit, onGatt: () -> Unit, onDismiss: () -> Unit, onSettings: () -> Unit
+    onReadBattery: () -> Unit, onFind: () -> Unit, onGatt: () -> Unit,
+    actionBusy: Boolean, actionMsg: String?, onPair: () -> Unit, onConnect: () -> Unit, onDisconnect: () -> Unit,
+    onDismiss: () -> Unit, onSettings: () -> Unit
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -57,7 +59,7 @@ fun BtDetailDialog(
                 (d.manufacturer ?: vendor)?.let { BLine("Výrobca", it) }
                 if (d.manufacturer != null && vendor != null && vendor != d.manufacturer) BLine("Podľa MAC", vendor)
                 BLine("Adresa", d.address)
-                BLine("Stav", if (d.paired) "Spárované" else "V okolí")
+                BLine("Stav", (if (d.paired) "Spárované" else "Nespárované (v okolí)") + if (d.connected) " • pripojené" else "")
                 BLine("Signál", d.rssi?.let { "${d.signalPercent}% ($it dBm)" } ?: "–")
                 BLine("Tx Power", d.txPower?.let { "$it dBm" } ?: "zariadenie ho neuvádza")
                 d.distanceM?.let {
@@ -69,6 +71,19 @@ fun BtDetailDialog(
                     Pill("🔎 Nájsť", false, Pal.Accent2) { onFind() }
                     if (d.isBle) Pill("🧬 Služby", false, Pal.Accent) { onGatt() }
                 }
+                Spacer(Modifier.height(8.dp))
+                when {
+                    !d.paired -> Pill(if (actionBusy) "Párujem…" else "🔗 Spárovať", actionBusy, Pal.Good) { if (!actionBusy) onPair() }
+                    d.connected && d.isBle -> Pill("⛔ Odpojiť", false, Pal.Warn) { onDisconnect() }
+                    d.isBle && d.connectable && d.rssi != null ->
+                        Pill(if (actionBusy) "Pripájam…" else "🔗 Pripojiť (BLE)", actionBusy, Pal.Good) { if (!actionBusy) onConnect() }
+                    else -> {}
+                }
+                if (d.paired && !d.isBle) {
+                    Text("Klasické zariadenie (napr. slúchadlá, reproduktor) sa pripája v nastaveniach Bluetooth – Android to aplikáciám nedovoľuje.",
+                        color = Pal.Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+                }
+                actionMsg?.let { Text(it, color = Pal.Accent2, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)) }
                 if (d.isBle) {
                     Spacer(Modifier.height(6.dp))
                     if (d.battery != null) BLine("Batéria", "🔋 ${d.battery} %")

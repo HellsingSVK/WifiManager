@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.wifimanager.model.BtDevice
 import com.example.wifimanager.model.Category
+import com.example.wifimanager.model.isBluetooth
 import com.example.wifimanager.model.WifiNet
 import kotlin.math.*
 
@@ -68,7 +69,9 @@ fun RadarMap(
                 add(Dot(it.ssid, angleOf(it.ssid + it.bssid), normOf(distanceM(it.signalDbm, it.frequencyMhz)),
                     it.category.color(), it.signalPercent, it, null))
             }
-            if (filter == null || filter == Category.BLUETOOTH) bt.forEach { d ->
+            if (filter == null || filter.isBluetooth()) bt.filter { d ->
+                when (filter) { Category.BT_PAIRED -> d.paired; Category.BT_NEARBY -> !d.paired; else -> true }
+            }.forEach { d ->
                 d.rssi?.let { r ->
                     add(Dot(d.name, angleOf(d.address), normOf(distanceM(r, 2440)),
                         Pal.Bt, d.signalPercent ?: 0, null, d))
