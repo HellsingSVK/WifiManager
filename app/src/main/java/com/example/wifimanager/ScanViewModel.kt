@@ -670,6 +670,64 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
 
     fun clearTrack() { cellPoints = emptyList(); cellChanges = emptyList(); lastCellPoint = null; trackStore.save(emptyList(), emptyList()) }
 
+    // ======================================================== v1.9: rýchle akcie z LAN, WoL zoznam, vodopád
+    var portDialogIp by mutableStateOf<String?>(null)
+    var wolDialogDevice by mutableStateOf<LanDevice?>(null)
+
+    private fun loadWol(): List<WolDevice> = runCatching {
+        val a = org.json.JSONArray(toolPrefs().getString("wol_devices", "[]"))
+        (0 until a.length()).map { val o = a.getJSONObject(it); WolDevice(o.getString("n"), o.getString("m")) }
+    }.getOrDefault(emptyList())
+
+    var wolDevices by mutableStateOf(loadWol()); private set
+
+    private fun persistWol() {
+        val a = org.json.JSONArray()
+        wolDevices.forEach { a.put(org.json.JSONObject().put("n", it.name).put("m", it.mac)) }
+        toolPrefs().edit().putString("wol_devices", a.toString()).apply()
+    }
+
+    /** Uloží zariadenie do zoznamu WoL. Vráti chybovú správu alebo null. */
+    fun saveWolDevice(name: String, macText: String): String? {
+        val mac = Toolbox.parseMac(macText) ?: return "Neplatná MAC adresa (napr. AA:BB:CC:DD:EE:FF)"
+        val norm = mac.joinToString(":") { "%02X".format(it) }
+        wolDevices = wolDevices.filter { it.mac != norm } + WolDevice(name.ifBlank { norm }, norm)
+        persistWol()
+        return null
+    }
+
+    fun deleteWolDevice(mac: String) { wolDevices = wolDevices.filter { it.mac != mac }; persistWol() }
+    fun wakeSaved(d: WolDevice) = sendWol(d.mac)
+    fun wolFor(d: LanDevice): WolDevice? = d.mac?.let { m -> wolDevices.firstOrNull { it.mac.equals(m, true) } }
+
+    // ---- spektrálny vodopád (zaťaženie kanálov v čase)
+    var waterfall by mutableStateOf(listOf<WaterfallRow>()); private set
+    var waterfallOn by mutableStateOf(false); private set
+    private var waterfallJob: Job? = null
+    private var lastScanTs = 0L
+
+    fun toggleWaterfall() {
+        if (waterfallOn) { waterfallJob?.cancel(); waterfallOn = false; return }
+        waterfallOn = true
+        waterfallJob = viewModelScope.launch {
+            var tick = 0
+            while (isActive) {
+                val aps = withContext(Dispatchers.IO) { wifi.readRaw() }
+                val ts = aps.maxOfOrNull { it.timestampUs } ?: 0L
+                if (aps.isNotEmpty() && ts != lastScanTs) {          // nový sken => nový riadok
+                    lastScanTs = ts
+                    val adv = ChannelAnalyzer.analyze(aps)
+                    val now = System.currentTimeMillis()
+                    waterfall = (waterfall + WaterfallRow(now, adv.abs24, adv.abs5)).filter { now - it.t <= 300_000L }
+                }
+                if (++tick % 10 == 0) wifi.requestScan()             // systém povolí ~1× za 30 s
+                delay(2000)
+            }
+        }
+    }
+
+    fun clearWaterfall() { waterfall = emptyList(); lastScanTs = 0L }
+
     // ------------------------------------------------------------ LAN sken
     var lanDevices by mutableStateOf(listOf<LanDevice>()); private set
     var lanScanning by mutableStateOf(false); private set
@@ -702,6 +760,6 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
     override fun onCleared() {
         wifi.stop(); bt.stop(); tracker.stop(); compass.stop(); pingJob?.cancel(); lanJob?.cancel()
         connectivity.stop(); dPingJob?.cancel(); speedJob?.cancel(); dnsJob?.cancel()
-        mobileJob?.cancel(); qualityJob?.cancel(); compareJob?.cancel(); mobile.stopDisplayListener(); portJob?.cancel(); traceJob?.cancel()
+        mobileJob?.cancel(); qualityJob?.cancel(); waterfallJob?.cancel(); compareJob?.cancel(); mobile.stopDisplayListener(); portJob?.cancel(); traceJob?.cancel()
     }
 }

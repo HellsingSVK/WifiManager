@@ -33,7 +33,15 @@ fun LazyListScope.lanSection(vm: ScanViewModel, onSelect: (LanDevice) -> Unit) {
                 modifier = Modifier.padding(start = 4.dp))
         }
     }
-    items(vm.lanDevices, key = { "lan${it.ip}" }) { d -> LanRow(d) { onSelect(d) } }
+    if (vm.wolDevices.isNotEmpty()) item(key = "lan-wol") { WolSavedCard(vm) }
+    items(vm.lanDevices, key = { "lan${it.ip}" }) { d ->
+        val saved = vm.wolFor(d)
+        LanRow(
+            d, saved != null,
+            onPorts = { vm.portDialogIp = d.ip },
+            onWol = { if (saved != null) vm.wakeSaved(saved) else vm.wolDialogDevice = d }
+        ) { onSelect(d) }
+    }
 }
 
 @Composable
@@ -62,6 +70,7 @@ private fun LanHeader(vm: ScanViewModel) {
             )
         }
         vm.lanError?.let { Text("⚠️ $it", color = Pal.Bad, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)) }
+        vm.wolMessage?.let { Text(it, color = if (it.startsWith("✅")) Pal.Good else Pal.Warn, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)) }
         if (!vm.lanScanning && vm.lanDevices.isNotEmpty() && !vm.lanMacAvailable) {
             Text(
                 "Android 10+ neposkytuje MAC adresy iných zariadení, preto sa výrobca nezobrazuje. " +
@@ -77,7 +86,7 @@ private fun LanHeader(vm: ScanViewModel) {
 }
 
 @Composable
-fun LanRow(d: LanDevice, onClick: () -> Unit) {
+fun LanRow(d: LanDevice, wolSaved: Boolean = false, onPorts: (() -> Unit)? = null, onWol: (() -> Unit)? = null, onClick: () -> Unit) {
     GlassCard(onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconBubble(d.kind.first, Pal.Accent2)
@@ -95,6 +104,13 @@ fun LanRow(d: LanDevice, onClick: () -> Unit) {
             }
             Badge(d.kind.second.substringBefore(" /").take(14), Pal.Accent)
         }
+        if (onPorts != null || onWol != null) {
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                onPorts?.let { Pill("🔎 Skenovať porty", false, Pal.Accent2, it) }
+                onWol?.let { Pill(if (wolSaved) "⚡ Zobudiť" else "⚡ WoL", false, if (wolSaved) Pal.Good else Pal.Accent, it) }
+            }
+        }
     }
 }
 
@@ -107,7 +123,7 @@ private fun Line(label: String, value: String) {
 }
 
 @Composable
-fun LanDialog(d: LanDevice, onDismiss: () -> Unit) {
+fun LanDialog(d: LanDevice, onPorts: (() -> Unit)? = null, onWol: (() -> Unit)? = null, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val web = listOf(443, 8443, 80, 8080).firstOrNull { it in d.ports }
@@ -118,6 +134,13 @@ fun LanDialog(d: LanDevice, onDismiss: () -> Unit) {
         title = { Text("${d.kind.first} ${d.displayName}", color = Pal.Text, fontWeight = FontWeight.Bold) },
         text = {
             Column {
+                if (onPorts != null || onWol != null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        onPorts?.let { Pill("🔎 Skenovať porty", false, Pal.Accent2) { onDismiss(); it() } }
+                        onWol?.let { Pill("⚡ WoL", false, Pal.Accent) { onDismiss(); it() } }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
                 Line("Typ", d.kind.second)
                 Line("IP adresa", d.ip)
                 Line("MAC", d.mac ?: "nedostupná (Android 10+)")

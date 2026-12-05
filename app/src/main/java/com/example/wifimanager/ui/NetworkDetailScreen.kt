@@ -149,7 +149,7 @@ private fun DetailBody(vm: ScanViewModel, net: WifiNet, onClose: () -> Unit) {
         }
         Spacer(Modifier.height(24.dp))
     }
-    selectedLan?.let { d -> LanDialog(d) { selectedLan = null } }
+    selectedLan?.let { d -> LanDialog(d, onPorts = { vm.portDialogIp = d.ip }, onWol = { vm.wolDialogDevice = d }) { selectedLan = null } }
 }
 
 @Composable
@@ -486,7 +486,14 @@ private fun LanCard(vm: ScanViewModel, onSelect: (LanDevice) -> Unit) {
         }
         Spacer(Modifier.height(8.dp))
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            vm.lanDevices.forEach { dev -> LanRow(dev) { onSelect(dev) } }
+            vm.lanDevices.forEach { dev ->
+                val saved = vm.wolFor(dev)
+                LanRow(
+                    dev, saved != null,
+                    onPorts = { vm.portDialogIp = dev.ip },
+                    onWol = { if (saved != null) vm.wakeSaved(saved) else vm.wolDialogDevice = dev }
+                ) { onSelect(dev) }
+            }
         }
         Text("Skenuj len vlastnú sieť alebo sieť, na ktorú máš povolenie.", color = Pal.Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
     }

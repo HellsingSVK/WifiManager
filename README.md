@@ -70,6 +70,11 @@ inak ťa môže OpenStreetMap zablokovať ("access blocked – tile usage policy
 - Nespárované zariadenia sa dajú **spárovať** (systém zobrazí vlastné potvrdenie), BLE zariadenia sa dajú **pripojiť / odpojiť** cez GATT.
 - Klasické audio zariadenia (slúchadlá, reproduktory) Android aplikáciám nedovolí pripojiť – tlačidlo otvorí nastavenia Bluetooth.
 
+## ⚡ Verzia 1.9
+- **LAN → nástroje jedným ťuknutím:** na karte zariadenia v LAN tlačidlá „🔎 Skenovať porty“ (otvorí Port Scanner s predvyplnenou IP a spustí sken) a „⚡ WoL“ (uloží MAC; uložené zariadenia sa zobudia jedným ťuknutím aj keď sú vypnuté).
+- **Analyzátor kanálov:** tlačidlo „Otvoriť nastavenia routera“ (IP brány sa zistí automaticky) a návod na zmenu kanála s odporúčanými kanálmi a cestou v menu podľa výrobcu routera.
+- **Spektrálny vodopád:** zaťaženie kanálov v čase za posledných 5 minút (2,4 a 5 GHz), zvýraznenie nárazového rušenia.
+
 Funkcie: sila signálu (% / dBm), pásmo (2.4 / 5 / 6 GHz), typ zabezpečenia, filtrovanie podľa kategórie,
 klepnutím na položku sa otvoria systémové nastavenia WiFi / Bluetooth na pripojenie.
 

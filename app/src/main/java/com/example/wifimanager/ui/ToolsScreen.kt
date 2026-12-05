@@ -42,6 +42,7 @@ fun LazyListScope.toolsSection(vm: ScanViewModel) {
     when (vm.toolsTab) {
         0 -> {
             item(key = "t-chan") { ChannelCard(vm) }
+            item(key = "t-waterfall") { WaterfallCard(vm) }
             item(key = "t-heat") { HeatmapCard(vm) }
             item(key = "t-quality") { QualityCard(vm) }
             item(key = "tool-roam") { RoamingCard(vm) }
@@ -53,6 +54,7 @@ fun LazyListScope.toolsSection(vm: ScanViewModel) {
             item(key = "t-dnsb") { DnsBenchCard(vm) }
             item(key = "t-bloat") { BloatCard(vm) }
             item(key = "tool-port") { PortScanCard(vm) }
+            if (vm.wolDevices.isNotEmpty()) item(key = "t-wolsaved") { WolSavedCard(vm) }
             item(key = "tool-wol") { WolCard(vm) }
             item(key = "tool-trace") { TraceCard(vm) }
             item(key = "tool-whois") { WhoisCard(vm) }
@@ -147,6 +149,15 @@ private fun PortScanCard(vm: ScanViewModel) {
             Pill("Rizikové porty", !full, Pal.Accent2) { full = false }
             Pill("Porty 1–1024", full, Pal.Accent2) { full = true }
         }
+        PortResults(vm)
+    }
+}
+
+
+/** Priebeh a výsledky skenu portov (zdieľané kartou aj dialógom z LAN skenu). */
+@Composable
+internal fun PortResults(vm: ScanViewModel) {
+    Column {
         if (vm.portRunning) LinearProgressIndicator(progress = { vm.portProgress }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), color = Pal.Accent2, trackColor = Pal.Surface)
         vm.portError?.let { Text("⚠️ $it", color = Pal.Warn, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)) }
         vm.portResults.forEach { r ->
@@ -175,6 +186,8 @@ private fun WolCard(vm: ScanViewModel) {
             Pill("Zobudiť", false, Pal.Accent2) { vm.sendWol(mac) }
         }
         ToolField(mac, { mac = it }, "MAC adresa (AA:BB:CC:DD:EE:FF)")
+        Spacer(Modifier.height(6.dp))
+        Pill("💾 Uložiť do zoznamu", false, Pal.Accent) { vm.saveWolDevice("Zariadenie ${mac.takeLast(8)}", mac) }
         val macs = (vm.wolRecent + vm.lanDevices.mapNotNull { it.mac }).distinct().take(10)
         if (macs.isNotEmpty()) {
             Spacer(Modifier.height(6.dp))

@@ -1,19 +1,22 @@
 package com.example.wifimanager.analysis
 
 import kotlin.math.abs
+import kotlin.math.log10
 import kotlin.math.pow
 
 data class ChannelScore(val channel: Int, val load: Int, val apCount: Int)   // load 0–100
 data class ApCurve(val ssid: String, val channel: Double, val rssi: Int, val widthMhz: Int)
 data class ChannelAdvice(
     val ch24: List<ChannelScore>, val ch5: List<ChannelScore>,
-    val best24: Int?, val best5: Int?, val curves24: List<ApCurve>
+    val best24: Int?, val best5: Int?, val curves24: List<ApCurve>,
+    val abs24: List<Int> = emptyList(),     // absolútna intenzita 0–100 (pre vodopád), poradie kanálov 1–13
+    val abs5: List<Int> = emptyList()       // poradie podľa [ALL_5]
 )
 
 /** Zaťaženie kanálov a odporúčanie najvoľnejšieho kanála (2,4 a 5 GHz). */
 object ChannelAnalyzer {
     private val NON_DFS_5 = listOf(36, 40, 44, 48, 149, 153, 157, 161, 165)
-    private val ALL_5 = listOf(36, 40, 44, 48, 52, 56, 60, 64, 100, 104, 108, 112, 116, 120, 124, 128, 132, 136, 140, 144, 149, 153, 157, 161, 165)
+    val ALL_5 = listOf(36, 40, 44, 48, 52, 56, 60, 64, 100, 104, 108, 112, 116, 120, 124, 128, 132, 136, 140, 144, 149, 153, 157, 161, 165)
 
     private fun w(rssi: Int) = 10.0.pow((rssi + 100) / 20.0)
 
@@ -53,6 +56,8 @@ object ChannelAnalyzer {
         val best5 = if (a5.isEmpty()) null else NON_DFS_5.minByOrNull { raw5[it] ?: 0.0 }
 
         val curves = a24.map { ApCurve(it.ssid, (it.freq - 2407) / 5.0, it.level, it.widthMhz) }
-        return ChannelAdvice(ch24, ch5, best24, best5, curves)
+        // absolútna škála: 20·log10(súčet výkonov) ≈ dB nad šumom, 70 dB = plná intenzita
+        fun level(v: Double) = if (v <= 0.0) 0 else (20 * log10(v) / 70.0 * 100).toInt().coerceIn(0, 100)
+        return ChannelAdvice(ch24, ch5, best24, best5, curves, raw24.values.map(::level), ALL_5.map { level(raw5[it] ?: 0.0) })
     }
 }

@@ -1,7 +1,9 @@
 package com.example.wifimanager.ui
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.graphics.Bitmap
 import android.graphics.Color as AColor
 import android.graphics.Paint
@@ -27,13 +29,16 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.example.wifimanager.ScanViewModel
+import com.example.wifimanager.data.OuiDb
 import com.example.wifimanager.analysis.ChannelAnalyzer
 import com.example.wifimanager.scan.*
 import com.example.wifimanager.work.KnownDevice
@@ -130,7 +135,7 @@ fun ChannelCard(vm: ScanViewModel) {
             }
         }
         adv.best5?.let { Text("Odporúčaný kanál 5 GHz: $it (DFS kanály 52–144 bývajú voľnejšie, ale router musí ustúpiť radaru).", color = Pal.Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp)) }
-        Text("Kanál sa mení v nastaveniach routera – aplikácia ho zmeniť nevie.", color = Pal.Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+        RouterHelp(vm, adv.best24, adv.best5)
     }
 }
 
@@ -427,4 +432,66 @@ fun BtHistoryCard(vm: ScanViewModel) {
         }
     }
     open?.let { BtFinderDialog(vm, it) { open = null } }
+}
+
+// ============================================================ otvorenie routera + návod na zmenu kanála
+private val ROUTER_HINTS = listOf(
+    "tp-link" to "Advanced (Rozšírené) → Wireless (Bezdrôtové) → Wireless Settings → Channel",
+    "asus" to "Wireless (Bezdrôtová sieť) → General (Všeobecné) → Channel",
+    "avm" to "WLAN → Funkkanal (Rádiový kanál) → Funkkanal-Einstellungen",
+    "fritz" to "WLAN → Funkkanal (Rádiový kanál)",
+    "ubiquiti" to "Settings → WiFi → vyber sieť → Advanced → Channel",
+    "mikrotik" to "Wireless → Interfaces → wlan → Frequency (alebo Quick Set)",
+    "huawei" to "Wi-Fi settings (Nastavenia Wi-Fi) → Advanced (Rozšírené) → Channel",
+    "netgear" to "Advanced → Setup → Wireless Setup → Channel",
+    "d-link" to "Setup → Wireless Settings → Manual Setup → Channel",
+    "xiaomi" to "Wi-Fi settings → vyber pásmo → Channel"
+)
+
+@Composable
+private fun RouterHelp(vm: ScanViewModel, best24: Int?, best5: Int?) {
+    val ctx = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val gw = vm.diag.connection?.gateway ?: NetTools.gateway(ctx)
+    val vendor = OuiDb.vendor(vm.connDetail?.bssid, true)?.lowercase()
+    val hint = vendor?.let { v -> ROUTER_HINTS.firstOrNull { v.contains(it.first) }?.second }
+    var guide by remember { mutableStateOf(false) }
+    Spacer(Modifier.height(10.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Pill("🌐 Otvoriť nastavenia routera", false, Pal.Accent) {
+            gw?.let { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("http://$it")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+        }
+        Pill(if (guide) "▲ Návod" else "📖 Návod", guide, Pal.Accent2) { guide = !guide }
+    }
+    if (gw == null) {
+        Text("Pripoj sa k Wi-Fi sieti – adresa routera sa zistí automaticky.", color = Pal.Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
+    } else {
+        Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Adresa routera: $gw", color = Pal.Muted, fontSize = 12.sp)
+            Spacer(Modifier.width(8.dp))
+            Pill("📋", false, Pal.Muted) { clipboard.setText(AnnotatedString(gw)) }
+        }
+    }
+    if (guide) {
+        Spacer(Modifier.height(8.dp))
+        val ch24 = best24?.let { "$it" } ?: "1, 6 alebo 11"
+        val ch5 = best5?.let { "$it" } ?: "36 – 48"
+        val steps = buildList {
+            add("Otvor ${gw?.let { "http://$it" } ?: "adresu routera"} v prehliadači a prihlás sa. Meno a heslo bývajú na štítku routera (často admin).")
+            add(hint?.let { "Menu pre tvoj router: $it." } ?: "V menu nájdi Wi-Fi / Wireless / WLAN a nastavenia rádia alebo pásma.")
+            add("Pásmo 2,4 GHz: nastav kanál $ch24 a šírku kanála 20 MHz.")
+            add("Pásmo 5 GHz: nastav kanál $ch5 (šírka 40 alebo 80 MHz podľa okolia).")
+            add("Ulož zmeny. Wi-Fi sa na chvíľu reštartuje, telefón sa odpojí – pripoj sa znova a skontroluj analyzátor.")
+            add("Tip: automatický kanál v husto obsadenom okolí často nevyberá najlepšie.")
+        }
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Pal.Surface).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            steps.forEachIndexed { i, t ->
+                Row {
+                    Text("${i + 1}.", color = Pal.Accent2, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(22.dp))
+                    Text(t, color = Pal.Text, fontSize = 13.sp)
+                }
+            }
+        }
+    }
+    Text("Aplikácia kanál nezmení – zmeníš ho v routeri.", color = Pal.Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
 }

@@ -216,7 +216,9 @@ fun WifiManagerApp(vm: ScanViewModel = viewModel()) {
     }
 
     selectedWifi?.let { n -> NetworkDetailScreen(vm, n) { selectedWifi = null } }
-    selectedLan?.let { d -> LanDialog(d) { selectedLan = null } }
+    vm.portDialogIp?.let { ip -> PortScanDialog(vm, ip) { vm.portDialogIp = null } }
+    vm.wolDialogDevice?.let { d -> WolSaveDialog(vm, d) { vm.wolDialogDevice = null } }
+    selectedLan?.let { d -> LanDialog(d, onPorts = { vm.portDialogIp = d.ip }, onWol = { vm.wolDialogDevice = d }) { selectedLan = null } }
     selectedPoint?.let { p -> PointDialog(p) { selectedPoint = null } }
     if (showClear) ClearDialog({ vm.clearPoints() }) { showClear = false }
     finderAddr?.let { a -> BtFinderDialog(vm, a) { finderAddr = null } }
